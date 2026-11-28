@@ -1,5 +1,24 @@
+@using Microsoft.AspNetCore.Routing
 @model ProyectosIndexViewModel
-@{ ViewData["Title"] = "Proyectos"; }
+@{
+    ViewData["Title"] = "Proyectos";
+    var ordenActual = ViewBag.OrdenarPor as string ?? "";
+    var direccionActual = ViewBag.Direccion as string ?? "asc";
+    Func<string, string> urlOrden = columna =>
+    {
+        var parametros = new RouteValueDictionary();
+        foreach (var nombre in new[] { "idCliente", "idEstado", "texto" })
+        {
+            var valor = Context.Request.Query[nombre].ToString();
+            if (!string.IsNullOrWhiteSpace(valor)) parametros[nombre] = valor;
+        }
+        parametros["ordenarPor"] = columna;
+        parametros["direccion"] = ordenActual == columna && direccionActual == "asc" ? "desc" : "asc";
+        return Url.Action("Index", parametros) ?? "#";
+    };
+    Func<string, string> indicadorOrden = columna =>
+        ordenActual != columna ? "↕" : direccionActual == "asc" ? "↑" : "↓";
+}
 <div class="page-head">
     <p>@(Model.Total ? "Proyectos de WallRed." : "Proyectos en los que participa.")</p>
     @if (Model.Total) { <a class="btn primary" asp-action="Crear">Nuevo proyecto</a> }
@@ -7,6 +26,11 @@
 
 <div class="card">
     <form method="get" asp-action="Index" class="filtros">
+        @if (!string.IsNullOrEmpty(ordenActual))
+        {
+            <input type="hidden" name="ordenarPor" value="@ordenActual" />
+            <input type="hidden" name="direccion" value="@direccionActual" />
+        }
         <div class="field">
             <label for="texto">Código o nombre</label>
             <input type="text" id="texto" name="texto" value="@ViewBag.Texto" />
@@ -41,8 +65,15 @@ else
     <div class="card"><div class="table-wrap">
         <table class="grid">
             <thead><tr>
-                <th>Código</th><th>Proyecto</th><th>Cliente</th><th>Categoría</th><th>Responsable</th><th>Estado</th>
-                <th>Inicio</th><th>Fin previsto</th><th>Avance</th>
+                <th><a class="table-sort" href="@urlOrden("codigo")">Código <span>@indicadorOrden("codigo")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("nombre")">Proyecto <span>@indicadorOrden("nombre")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("cliente")">Cliente <span>@indicadorOrden("cliente")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("categoria")">Categoría <span>@indicadorOrden("categoria")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("responsable")">Responsable <span>@indicadorOrden("responsable")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("estado")">Estado <span>@indicadorOrden("estado")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("inicio")">Inicio <span>@indicadorOrden("inicio")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("fin")">Fin previsto <span>@indicadorOrden("fin")</span></a></th>
+                <th>Avance</th>
                 @if (Model.Total) { <th class="num">Precio de venta</th><th class="num">Costo</th><th class="num">Rentabilidad</th> }
                 <th>Acciones</th>
             </tr></thead>

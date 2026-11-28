@@ -34,17 +34,24 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
     private Task<bool> Participa(int idProyecto) =>
         Visibles(contexto.Proyectos).AnyAsync(proyecto => proyecto.IdProyecto == idProyecto);
 
-    private static RouteValueDictionary RutaIndex(int? idCliente, int? idEstado, string? texto)
+    private static RouteValueDictionary RutaIndex(int? idCliente, int? idEstado, string? texto,
+        string? ordenarPor = null, string? direccion = null)
     {
         var valoresRuta = new RouteValueDictionary();
         if (idCliente is int clienteSeleccionado) valoresRuta["idCliente"] = clienteSeleccionado;
         if (idEstado is int estadoSeleccionado) valoresRuta["idEstado"] = estadoSeleccionado;
         if (!string.IsNullOrWhiteSpace(texto)) valoresRuta["texto"] = texto;
+        if (!string.IsNullOrWhiteSpace(ordenarPor))
+        {
+            valoresRuta["ordenarPor"] = ordenarPor;
+            valoresRuta["direccion"] = direccion;
+        }
         return valoresRuta;
     }
 
     // ---------- Ver proyectos ----------
-    public async Task<IActionResult> Index(int? idCliente, int? idEstado, string? texto, int pagina = 1)
+    public async Task<IActionResult> Index(int? idCliente, int? idEstado, string? texto,
+        string? ordenarPor, string? direccion, int pagina = 1)
     {
         var consulta = Visibles(contexto.Proyectos.AsNoTracking());
         if (idCliente is int clienteSeleccionado)
@@ -58,9 +65,34 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
                 proyecto.Nombre.Contains(textoBusqueda) || proyecto.Codigo.Contains(textoBusqueda));
         }
 
+        var direccionNormalizada = direccion?.ToLowerInvariant() == "desc" ? "desc" : "asc";
+        ordenarPor = ordenarPor?.ToLowerInvariant();
+        if (ordenarPor is not ("codigo" or "nombre" or "cliente" or "categoria" or "responsable" or "estado" or "inicio" or "fin"))
+            ordenarPor = null;
+
         var paginacion = Paginacion.Crear("Proyectos", nameof(Index), pagina, await consulta.CountAsync(),
-            RutaIndex(idCliente, idEstado, texto));
-        var proyectos = await consulta.OrderByDescending(proyecto => proyecto.IdProyecto)
+            RutaIndex(idCliente, idEstado, texto, ordenarPor, ordenarPor is null ? null : direccionNormalizada));
+        var consultaOrdenada = (ordenarPor, direccionNormalizada) switch
+        {
+            ("codigo", "asc") => consulta.OrderBy(proyecto => proyecto.Codigo).ThenBy(proyecto => proyecto.IdProyecto),
+            ("codigo", "desc") => consulta.OrderByDescending(proyecto => proyecto.Codigo).ThenByDescending(proyecto => proyecto.IdProyecto),
+            ("nombre", "asc") => consulta.OrderBy(proyecto => proyecto.Nombre).ThenBy(proyecto => proyecto.IdProyecto),
+            ("nombre", "desc") => consulta.OrderByDescending(proyecto => proyecto.Nombre).ThenByDescending(proyecto => proyecto.IdProyecto),
+            ("cliente", "asc") => consulta.OrderBy(proyecto => proyecto.Cliente.NombreCliente).ThenBy(proyecto => proyecto.IdProyecto),
+            ("cliente", "desc") => consulta.OrderByDescending(proyecto => proyecto.Cliente.NombreCliente).ThenByDescending(proyecto => proyecto.IdProyecto),
+            ("categoria", "asc") => consulta.OrderBy(proyecto => proyecto.Categoria.Nombre).ThenBy(proyecto => proyecto.IdProyecto),
+            ("categoria", "desc") => consulta.OrderByDescending(proyecto => proyecto.Categoria.Nombre).ThenByDescending(proyecto => proyecto.IdProyecto),
+            ("responsable", "asc") => consulta.OrderBy(proyecto => proyecto.Responsable.Nombre).ThenBy(proyecto => proyecto.Responsable.Apellido1).ThenBy(proyecto => proyecto.IdProyecto),
+            ("responsable", "desc") => consulta.OrderByDescending(proyecto => proyecto.Responsable.Nombre).ThenByDescending(proyecto => proyecto.Responsable.Apellido1).ThenByDescending(proyecto => proyecto.IdProyecto),
+            ("estado", "asc") => consulta.OrderBy(proyecto => proyecto.EstadoActual.Nombre).ThenBy(proyecto => proyecto.IdProyecto),
+            ("estado", "desc") => consulta.OrderByDescending(proyecto => proyecto.EstadoActual.Nombre).ThenByDescending(proyecto => proyecto.IdProyecto),
+            ("inicio", "asc") => consulta.OrderBy(proyecto => proyecto.FechaInicio).ThenBy(proyecto => proyecto.IdProyecto),
+            ("inicio", "desc") => consulta.OrderByDescending(proyecto => proyecto.FechaInicio).ThenBy(proyecto => proyecto.IdProyecto),
+            ("fin", "asc") => consulta.OrderBy(proyecto => proyecto.FechaFin).ThenBy(proyecto => proyecto.IdProyecto),
+            ("fin", "desc") => consulta.OrderByDescending(proyecto => proyecto.FechaFin).ThenBy(proyecto => proyecto.IdProyecto),
+            _ => consulta.OrderByDescending(proyecto => proyecto.IdProyecto)
+        };
+        var proyectos = await consultaOrdenada
             .Skip((paginacion.Pagina - 1) * paginacion.Tam).Take(paginacion.Tam)
             .Select(proyecto => new
         {
@@ -97,6 +129,8 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
                 .OrderBy(estado => estado.IdEstado).ToListAsync(),
             "IdEstado", "Nombre", idEstado);
         ViewBag.Texto = texto;
+        ViewBag.OrdenarPor = ordenarPor;
+        ViewBag.Direccion = direccionNormalizada;
         return View(new ProyectosIndexViewModel { Filas = filas, Total = Total, Paginacion = paginacion });
     }
 

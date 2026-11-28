@@ -44,6 +44,23 @@ table.grid th {
     white-space: nowrap
 }
 
+.table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: inherit;
+    text-decoration: none
+}
+
+.table-sort:hover {
+    color: var(--primary)
+}
+
+.table-sort span {
+    color: var(--primary);
+    font-size: 11px
+}
+
 table.grid td {
     padding: 10px 12px;
     border-bottom: 1px solid var(--line);

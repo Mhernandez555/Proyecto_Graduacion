@@ -1,5 +1,24 @@
+@using Microsoft.AspNetCore.Routing
 @model TareasIndexViewModel
-@{ ViewData["Title"] = "Tareas"; }
+@{
+    ViewData["Title"] = "Tareas";
+    var ordenActual = ViewBag.OrdenarPor as string ?? "";
+    var direccionActual = ViewBag.Direccion as string ?? "asc";
+    Func<string, string> urlOrden = columna =>
+    {
+        var parametros = new RouteValueDictionary();
+        foreach (var nombre in new[] { "idProyecto", "idEstado", "idUsuario" })
+        {
+            var valor = Context.Request.Query[nombre].ToString();
+            if (!string.IsNullOrWhiteSpace(valor)) parametros[nombre] = valor;
+        }
+        parametros["ordenarPor"] = columna;
+        parametros["direccion"] = ordenActual == columna && direccionActual == "asc" ? "desc" : "asc";
+        return Url.Action("Index", parametros) ?? "#";
+    };
+    Func<string, string> indicadorOrden = columna =>
+        ordenActual != columna ? "↕" : direccionActual == "asc" ? "↑" : "↓";
+}
 <div class="page-head">
     <p>@(Model.Total ? "Tareas de todos los proyectos." : "Tareas que tiene asignadas.")</p>
     @if (Model.Total) { <a class="btn primary" asp-action="Crear">Nueva tarea</a> }
@@ -7,6 +26,11 @@
 
 <div class="card">
     <form method="get" asp-action="Index" class="filtros">
+        @if (!string.IsNullOrEmpty(ordenActual))
+        {
+            <input type="hidden" name="ordenarPor" value="@ordenActual" />
+            <input type="hidden" name="direccion" value="@direccionActual" />
+        }
         <div class="field">
             <label for="idProyecto">Proyecto</label>
             <select id="idProyecto" name="idProyecto">
@@ -47,8 +71,15 @@ else
     <div class="card"><div class="table-wrap">
         <table class="grid">
             <thead><tr>
-                <th>Código</th><th>Tarea</th><th>Proyecto</th><th>Categoría</th><th>Asignados</th><th>Estado</th>
-                <th>Inicio</th><th>Fin</th><th class="num">Estimado (h)</th><th class="num">Registrado (h)</th><th>Acciones</th>
+                <th><a class="table-sort" href="@urlOrden("codigo")">Código <span>@indicadorOrden("codigo")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("nombre")">Tarea <span>@indicadorOrden("nombre")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("proyecto")">Proyecto <span>@indicadorOrden("proyecto")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("categoria")">Categoría <span>@indicadorOrden("categoria")</span></a></th>
+                <th>Asignados</th>
+                <th><a class="table-sort" href="@urlOrden("estado")">Estado <span>@indicadorOrden("estado")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("inicio")">Inicio <span>@indicadorOrden("inicio")</span></a></th>
+                <th><a class="table-sort" href="@urlOrden("fin")">Fin <span>@indicadorOrden("fin")</span></a></th>
+                <th class="num">Estimado (h)</th><th class="num">Registrado (h)</th><th>Acciones</th>
             </tr></thead>
             <tbody>
             @foreach (var tarea in Model.Filas)

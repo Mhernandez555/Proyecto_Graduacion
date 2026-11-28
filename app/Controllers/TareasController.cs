@@ -29,7 +29,8 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
     }
 
     // ---------- Ver tareas ----------
-    public async Task<IActionResult> Index(int? idProyecto, int? idEstado, int? idUsuario, int pagina = 1)
+    public async Task<IActionResult> Index(int? idProyecto, int? idEstado, int? idUsuario,
+        string? ordenarPor, string? direccion, int pagina = 1)
     {
         var idUsuarioActual = IdActual;
         var consulta = contexto.Tareas.AsNoTracking().AsQueryable();
@@ -52,8 +53,37 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         if (idProyecto is int proyectoSeleccionado) filtrosRuta["idProyecto"] = proyectoSeleccionado;
         if (idEstado is int estadoSeleccionado) filtrosRuta["idEstado"] = estadoSeleccionado;
         if (idUsuario is int usuarioSeleccionado) filtrosRuta["idUsuario"] = usuarioSeleccionado;
+        var direccionNormalizada = direccion?.ToLowerInvariant() == "desc" ? "desc" : "asc";
+        ordenarPor = ordenarPor?.ToLowerInvariant();
+        if (ordenarPor is "codigo" or "nombre" or "proyecto" or "categoria" or "estado" or "inicio" or "fin")
+        {
+            filtrosRuta["ordenarPor"] = ordenarPor;
+            filtrosRuta["direccion"] = direccionNormalizada;
+        }
+        else
+        {
+            ordenarPor = null;
+        }
         var paginacion = Paginacion.Crear("Tareas", nameof(Index), pagina, await consulta.CountAsync(), filtrosRuta);
-        var tareas = await consulta.OrderByDescending(tarea => tarea.IdTarea)
+        var consultaOrdenada = (ordenarPor, direccionNormalizada) switch
+        {
+            ("codigo", "asc") => consulta.OrderBy(tarea => tarea.Codigo).ThenBy(tarea => tarea.IdTarea),
+            ("codigo", "desc") => consulta.OrderByDescending(tarea => tarea.Codigo).ThenByDescending(tarea => tarea.IdTarea),
+            ("nombre", "asc") => consulta.OrderBy(tarea => tarea.Nombre).ThenBy(tarea => tarea.IdTarea),
+            ("nombre", "desc") => consulta.OrderByDescending(tarea => tarea.Nombre).ThenByDescending(tarea => tarea.IdTarea),
+            ("proyecto", "asc") => consulta.OrderBy(tarea => tarea.Proyecto.Nombre).ThenBy(tarea => tarea.IdTarea),
+            ("proyecto", "desc") => consulta.OrderByDescending(tarea => tarea.Proyecto.Nombre).ThenByDescending(tarea => tarea.IdTarea),
+            ("categoria", "asc") => consulta.OrderBy(tarea => tarea.Categoria.Nombre).ThenBy(tarea => tarea.IdTarea),
+            ("categoria", "desc") => consulta.OrderByDescending(tarea => tarea.Categoria.Nombre).ThenByDescending(tarea => tarea.IdTarea),
+            ("estado", "asc") => consulta.OrderBy(tarea => tarea.EstadoActual.Nombre).ThenBy(tarea => tarea.IdTarea),
+            ("estado", "desc") => consulta.OrderByDescending(tarea => tarea.EstadoActual.Nombre).ThenByDescending(tarea => tarea.IdTarea),
+            ("inicio", "asc") => consulta.OrderBy(tarea => tarea.FechaInicio).ThenBy(tarea => tarea.IdTarea),
+            ("inicio", "desc") => consulta.OrderByDescending(tarea => tarea.FechaInicio).ThenByDescending(tarea => tarea.IdTarea),
+            ("fin", "asc") => consulta.OrderBy(tarea => tarea.FechaFin).ThenBy(tarea => tarea.IdTarea),
+            ("fin", "desc") => consulta.OrderByDescending(tarea => tarea.FechaFin).ThenByDescending(tarea => tarea.IdTarea),
+            _ => consulta.OrderByDescending(tarea => tarea.IdTarea)
+        };
+        var tareas = await consultaOrdenada
             .Skip((paginacion.Pagina - 1) * paginacion.Tam).Take(paginacion.Tam).Select(tarea => new
         {
             tarea.IdTarea, tarea.Codigo, tarea.Nombre,
@@ -82,6 +112,8 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
             horasPorTarea.GetValueOrDefault(tarea.IdTarea, 0m))).ToList();
 
         await CargarFiltros(idProyecto, idEstado, idUsuario);
+        ViewBag.OrdenarPor = ordenarPor;
+        ViewBag.Direccion = direccionNormalizada;
         return View(new TareasIndexViewModel { Filas = filas, Total = Total, Paginacion = paginacion });
     }
 
