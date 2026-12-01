@@ -19,6 +19,30 @@
   padding: 18px 20px
 }
 
+.stat-filter {
+  display: block;
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer
+}
+
+.stat-filter:hover {
+  border-color: var(--blue)
+}
+
+.stat-filter:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px
+}
+
+.stat-filter.is-active {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, .15)
+}
+
 .stat strong {
   display: block;
   font-size: 30px;

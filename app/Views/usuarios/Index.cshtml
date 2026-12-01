@@ -1,5 +1,10 @@
+@using System.Security.Claims
 @model UsuariosIndexViewModel
-@{ ViewData["Title"] = "Mantenimiento de usuarios"; }
+@{
+    ViewData["Title"] = "Mantenimiento de usuarios";
+    var puedeAdministrarAdmins = (bool)ViewBag.PuedeAdministrarAdmins;
+    var idActual = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var usuarioActual) ? usuarioActual : 0;
+}
 <div class="page-head">
     <p>Usuarios con acceso al sistema.</p>
     <a class="btn primary" asp-action="Crear">Nuevo usuario</a>
@@ -20,9 +25,17 @@
                 <td><span class="pill @(usuario.Estado ? "ok" : "off")">@(usuario.Estado ? "Activo" : "Inactivo")</span></td>
                 <td class="acciones">
                     <a class="btn small" asp-action="Editar" asp-route-id="@usuario.IdUsuario">Editar</a>
-                    <form asp-action="CambiarEstado" asp-route-id="@usuario.IdUsuario" method="post">
-                        <button type="submit" class="btn small">@(usuario.Estado ? "Inhabilitar" : "Habilitar")</button>
-                    </form>
+                    @if (!usuario.Rol.EsAdministrador || !usuario.Estado ||
+                         (puedeAdministrarAdmins && usuario.IdUsuario != idActual))
+                    {
+                        <form asp-action="CambiarEstado" asp-route-id="@usuario.IdUsuario" method="post">
+                            <button type="submit" class="btn small">@(usuario.Estado ? "Inhabilitar" : "Habilitar")</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="muted" title="Solo otro administrador habilitado puede cambiar el estado de esta cuenta.">Protegido</span>
+                    }
                 </td>
             </tr>
         }

@@ -106,7 +106,7 @@
                         <td class="num">@Formato.Horas(registro.Horas)</td>
                         @if (Model.VerCostos) { <td class="num">@Formato.Dinero(registro.Costo)</td> }
                         <td>@(string.IsNullOrWhiteSpace(registro.Comentario) ? "—" : registro.Comentario)</td>
-                        <td class="acciones">
+                        <td class="acciones acciones-centradas">
                             @if (registro.PuedeEliminar)
                             {
                                 <form asp-action="EliminarRegistro" asp-route-id="@Model.IdTarea"

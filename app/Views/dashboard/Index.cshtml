@@ -2,33 +2,63 @@
 @{
     ViewData["Title"] = "Inicio";
     var nombre = User.FindFirst("nombre_completo")?.Value;
+    string UrlTareas(string filtro) => Url.Action("Index", "Dashboard", new
+    {
+        filtroTareas = Model.FiltroTareas == filtro ? null : filtro,
+        filtroProyectos = Model.FiltroProyectos
+    })!;
+    string UrlProyectos(string filtro) => Url.Action("Index", "Dashboard", new
+    {
+        filtroTareas = Model.FiltroTareas,
+        filtroProyectos = Model.FiltroProyectos == filtro ? null : filtro
+    })!;
 }
 <p class="saludo">Bienvenido, <strong>@nombre</strong>.</p>
 
+<div class="page-head">
+    <div>
+        <h2 class="section-title">Resumen de pendientes</h2>
+        <p>Tareas por atender y proyectos sin finalizar.</p>
+    </div>
+</div>
+
 <div class="stats">
-    <div class="stat"><strong>@Model.MisPendientes</strong><span>Mis tareas pendientes</span></div>
-    <div class="stat"><strong>@Model.MisEnProceso</strong><span>Mis tareas en proceso</span></div>
-    <div class="stat @(Model.MisVencidas > 0 ? "bad" : "")"><strong>@Model.MisVencidas</strong><span>Mis tareas vencidas</span></div>
+    <a class="stat stat-filter @(Model.FiltroTareas == "pendientes" ? "is-active" : "")" href="@UrlTareas("pendientes")" aria-current="@(Model.FiltroTareas == "pendientes" ? "page" : null)">
+        <strong>@Model.MisPendientes</strong><span>Mis tareas pendientes</span>
+    </a>
+    <a class="stat stat-filter @(Model.FiltroTareas == "proceso" ? "is-active" : "")" href="@UrlTareas("proceso")" aria-current="@(Model.FiltroTareas == "proceso" ? "page" : null)">
+        <strong>@Model.MisEnProceso</strong><span>Mis tareas en proceso</span>
+    </a>
+    <a class="stat stat-filter @(Model.MisVencidas > 0 ? "bad" : "") @(Model.FiltroTareas == "vencidas" ? "is-active" : "")" href="@UrlTareas("vencidas")" aria-current="@(Model.FiltroTareas == "vencidas" ? "page" : null)">
+        <strong>@Model.MisVencidas</strong><span>Mis tareas vencidas</span>
+    </a>
     @if (Model.VeEquipo)
     {
-        <div class="stat"><strong>@Model.ProyectosEnEjecucion</strong><span>Proyectos en ejecución</span></div>
-        <div class="stat warn"><strong>@Model.TareasPendientesEquipo</strong><span>Tareas sin completar (equipo)</span></div>
+        <a class="stat stat-filter warn @(Model.FiltroTareas == "equipo" ? "is-active" : "")" href="@UrlTareas("equipo")" aria-current="@(Model.FiltroTareas == "equipo" ? "page" : null)">
+            <strong>@Model.TareasPendientesEquipo</strong><span>Tareas sin completar (equipo)</span>
+        </a>
     }
+    <a class="stat stat-filter @(Model.FiltroProyectos == "ejecucion" ? "is-active" : "")" href="@UrlProyectos("ejecucion")" aria-current="@(Model.FiltroProyectos == "ejecucion" ? "page" : null)">
+        <strong>@Model.ProyectosEnEjecucion</strong><span>@(Model.VeEquipo ? "Proyectos en ejecución" : "Mis proyectos en ejecución")</span>
+    </a>
+    <a class="stat stat-filter @(Model.FiltroProyectos == "todos" ? "is-active" : "")" href="@UrlProyectos("todos")" aria-current="@(Model.FiltroProyectos == "todos" ? "page" : null)">
+        <strong>@Model.ProyectosTotal</strong><span>@(Model.VeEquipo ? "Proyectos sin finalizar" : "Mis proyectos sin finalizar")</span>
+    </a>
 </div>
 
 <div class="dos-col">
     <div class="card">
-        <h2 class="section-title">Mis próximas tareas</h2>
-        @if (!Model.ProximasTareas.Any())
+        <h2 class="section-title">@Model.TituloTareas</h2>
+        @if (!Model.TareasSinCompletar.Any())
         {
-            <p class="muted">No tiene tareas pendientes.</p>
+            <p class="muted">No hay tareas para este filtro.</p>
         }
         else
         {
             <div class="table-wrap"><table class="grid">
                 <thead><tr><th>Código</th><th>Tarea</th><th>Proyecto</th><th>Estado</th><th>Vence</th></tr></thead>
                 <tbody>
-                @foreach (var tarea in Model.ProximasTareas)
+                @foreach (var tarea in Model.TareasSinCompletar)
                 {
                     <tr>
                         <td>@tarea.Codigo</td>
@@ -42,35 +72,35 @@
                     </tr>
                 }
                 </tbody>
-            </table></div>
+            </table>
+            </div>
         }
     </div>
 
-    @if (Model.VeEquipo)
-    {
-        <div class="card">
-            <h2 class="section-title">Proyectos en ejecución</h2>
-            @if (!Model.ProyectosActivos.Any())
-            {
-                <p class="muted">No hay proyectos en ejecución.</p>
-            }
-            else
-            {
-                <div class="table-wrap"><table class="grid">
-                    <thead><tr><th>Código</th><th>Proyecto</th><th>Cliente</th><th>Fin previsto</th></tr></thead>
-                    <tbody>
-                    @foreach (var proyecto in Model.ProyectosActivos)
-                    {
-                        <tr>
-                            <td>@proyecto.Codigo</td>
-                            <td>@proyecto.Nombre</td>
-                            <td>@proyecto.Cliente</td>
-                            <td>@Formato.Fecha(proyecto.FechaFin)</td>
-                        </tr>
-                    }
-                    </tbody>
-                </table></div>
-            }
-        </div>
-    }
+    <div class="card">
+        <h2 class="section-title">@Model.TituloProyectos</h2>
+        @if (!Model.Proyectos.Any())
+        {
+            <p class="muted">No hay proyectos para mostrar.</p>
+        }
+        else
+        {
+            <div class="table-wrap"><table class="grid">
+                <thead><tr><th>Código</th><th>Proyecto</th><th>Cliente</th><th>Estado</th><th>Fecha de cierre</th></tr></thead>
+                <tbody>
+                @foreach (var proyecto in Model.Proyectos)
+                {
+                    <tr>
+                        <td>@proyecto.Codigo</td>
+                        <td>@proyecto.Nombre</td>
+                        <td>@proyecto.Cliente</td>
+                        <td>@proyecto.Estado</td>
+                        <td>@Formato.Fecha(proyecto.FechaFin)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+            </div>
+        }
+    </div>
 </div>

@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using Controlex.Web.Models;
 using Controlex.Web.Services;
@@ -9,7 +10,8 @@ namespace Controlex.Web.Controllers;
 
 /// <summary>
 /// Gestión de tareas y registro de tiempo (RF-004). Acceso total (Administrador, Soporte TI): crea, edita y ve todo.
-/// Acceso parcial (Empleado): solo ve sus tareas, registra tiempo, cambia el estado y escribe comentarios.
+/// Acceso parcial (Empleado): ve sus tareas, puede crear tareas, editar las asignadas a sí mismo,
+/// registrar su tiempo, cambiar el estado y escribir comentarios.
 /// </summary>
 [RequiereModulo("TAREAS", 1)]
 public class TareasController(ControlexDbContext contexto, BitacoraService bitacora) : Controller
@@ -21,6 +23,18 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
 
     private Task<bool> EstaAsignado(int idTarea, int idUsuario) =>
         contexto.TareaUsuarios.AnyAsync(asignacion => asignacion.IdTarea == idTarea && asignacion.IdUsuario == idUsuario);
+
+    private IQueryable<Proyecto> ProyectosVisibles(IQueryable<Proyecto> consulta)
+    {
+        if (Total) return consulta;
+        var idUsuarioActual = IdActual;
+        return consulta.Where(proyecto => proyecto.IdResponsable == idUsuarioActual ||
+            contexto.ProyectoUsuarios.Any(asignacion => asignacion.IdProyecto == proyecto.IdProyecto &&
+                asignacion.IdUsuario == idUsuarioActual) ||
+            contexto.Tareas.Any(tarea => tarea.IdProyecto == proyecto.IdProyecto &&
+                contexto.TareaUsuarios.Any(asignacion => asignacion.IdTarea == tarea.IdTarea &&
+                    asignacion.IdUsuario == idUsuarioActual)));
+    }
 
     private IActionResult Fallo(int id, string mensaje)
     {
@@ -117,6 +131,31 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         return View(new TareasIndexViewModel { Filas = filas, Total = Total, Paginacion = paginacion });
     }
 
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        await using var transaccion = await contexto.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var tarea = await contexto.Tareas.FindAsync(id);
+        if (tarea is null) return NotFound();
+        if (!Total && !await EstaAsignado(id, IdActual)) return Forbid();
+        if (await contexto.RegistrosTiempo.AnyAsync(registro => registro.IdTarea == id))
+        {
+            TempData["Error"] = "No se puede eliminar la tarea porque tiene registros de horas.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var asignaciones = await contexto.TareaUsuarios.Where(asignacion => asignacion.IdTarea == id).ToListAsync();
+        contexto.TareaUsuarios.RemoveRange(asignaciones);
+        contexto.Tareas.Remove(tarea);
+        await contexto.SaveChangesAsync();
+        await bitacora.MovimientoAsync(IdActual, "TAREAS", "ELIMINACIÓN",
+            $"Tarea eliminada: {tarea.Codigo} - {tarea.Nombre}");
+        await transaccion.CommitAsync();
+
+        TempData["Mensaje"] = "Tarea eliminada.";
+        return RedirectToAction(nameof(Index));
+    }
+
     // ---------- Consultar / registrar tiempo y estado ----------
     public async Task<IActionResult> Detalle(int id, int pagina = 1)
     {
@@ -165,7 +204,7 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
                 registro.IdUsuario, nombresUsuarios.GetValueOrDefault(registro.IdUsuario, "—"),
                 registro.Horas, registro.CostoHora, registro.Comentario,
                 Total || (registro.IdUsuario == idUsuarioActual && registro.FechaCreacion.Date == hoy))).ToList(),
-            PuedeEditar = Total, VerCostos = Total, ElegirUsuario = Total,
+            PuedeEditar = Total || asignado, VerCostos = Total, ElegirUsuario = Total,
             IdUsuarioActual = idUsuarioActual, EsAsignado = asignado,
             TotalRegistrado = horasPorUsuario.Values.Sum(), Paginacion = paginacion
         };
@@ -273,9 +312,9 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         return RedirectToAction(nameof(Detalle), new { id });
     }
 
-    // ---------- Crear y editar (acceso total) ----------
+    // ---------- Crear y editar ----------
     /// <summary>Si se llega desde un proyecto (idProyecto), la tarea queda ligada a ese proyecto de forma automática.</summary>
-    [RequiereModulo("TAREAS", 2), HttpGet]
+    [RequiereModulo("TAREAS", 1), HttpGet]
     public async Task<IActionResult> Crear(int? idProyecto)
     {
         var idEstadoPendiente = await contexto.Estados.Where(estado =>
@@ -288,6 +327,9 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
             var estadoProyecto = await contexto.Proyectos.Where(proyecto => proyecto.IdProyecto == idProyectoSeleccionado)
                 .Select(proyecto => proyecto.EstadoActual.Nombre).FirstOrDefaultAsync();
             if (estadoProyecto is null) TempData["Error"] = "El proyecto indicado no existe.";
+            else if (!Total && !await ProyectosVisibles(contexto.Proyectos)
+                         .AnyAsync(proyecto => proyecto.IdProyecto == idProyectoSeleccionado))
+                return Forbid();
             else if (estadoProyecto is "Finalizado" or "Cancelado")
                 TempData["Error"] = "El proyecto está finalizado o cancelado y no admite tareas nuevas.";
             else modeloTarea.IdProyecto = idProyectoSeleccionado;
@@ -296,7 +338,7 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         return View("Formulario", modeloTarea);
     }
 
-    [RequiereModulo("TAREAS", 2), HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("TAREAS", 1), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(TareaViewModel modeloTarea)
     {
         await Validar(modeloTarea, null, new List<int>());
@@ -322,14 +364,17 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         await bitacora.MovimientoAsync(IdActual, "TAREAS", "INSERCIÓN",
             $"Tarea creada: {tarea.Codigo} {tarea.Nombre}");
         TempData["Mensaje"] = $"Tarea creada ({tarea.Codigo}).";
+        if (!Total && !modeloTarea.IdsUsuarios.Contains(IdActual))
+            return RedirectToAction(nameof(Index));
         return RedirectToAction(nameof(Detalle), new { id = tarea.IdTarea });
     }
 
-    [RequiereModulo("TAREAS", 2), HttpGet]
+    [RequiereModulo("TAREAS", 1), HttpGet]
     public async Task<IActionResult> Editar(int id)
     {
         var tarea = await contexto.Tareas.AsNoTracking().FirstOrDefaultAsync(registro => registro.IdTarea == id);
         if (tarea is null) return NotFound();
+        if (!Total && !await EstaAsignado(id, IdActual)) return Forbid();
         var modeloTarea = new TareaViewModel
         {
             IdTarea = tarea.IdTarea, Codigo = tarea.Codigo, Nombre = tarea.Nombre,
@@ -345,11 +390,12 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         return View("Formulario", modeloTarea);
     }
 
-    [RequiereModulo("TAREAS", 2), HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("TAREAS", 1), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Editar(int id, TareaViewModel modeloTarea)
     {
         var tarea = await contexto.Tareas.FindAsync(id);
         if (tarea is null) return NotFound();
+        if (!Total && !await EstaAsignado(id, IdActual)) return Forbid();
         modeloTarea.IdTarea = id;
         modeloTarea.Codigo = tarea.Codigo;
 
@@ -395,12 +441,15 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         return RedirectToAction(nameof(Detalle), new { id });
     }
 
-    [RequiereModulo("TAREAS", 2), HttpGet]
+    [RequiereModulo("TAREAS", 1), HttpGet]
     public async Task<IActionResult> UsuariosDelProyecto(int idProyecto)
     {
         if (idProyecto <= 0) return BadRequest();
         if (!await contexto.Proyectos.AnyAsync(proyecto => proyecto.IdProyecto == idProyecto))
             return NotFound();
+        if (!Total && !await ProyectosVisibles(contexto.Proyectos)
+                .AnyAsync(proyecto => proyecto.IdProyecto == idProyecto))
+            return Forbid();
 
         var usuarios = await contexto.ProyectoUsuarios.AsNoTracking()
             .Where(asignacion => asignacion.IdProyecto == idProyecto)
@@ -430,6 +479,10 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
                 .Select(registro => new { Estado = registro.EstadoActual.Nombre }).FirstOrDefaultAsync();
             if (proyecto is null)
                 ModelState.AddModelError(nameof(modeloTarea.IdProyecto), "Seleccione un proyecto válido.");
+            else if (!Total && !await ProyectosVisibles(contexto.Proyectos)
+                         .AnyAsync(registro => registro.IdProyecto == modeloTarea.IdProyecto))
+                ModelState.AddModelError(nameof(modeloTarea.IdProyecto),
+                    "Solo puede crear o editar tareas en proyectos en los que participa.");
             else if (modeloTarea.IdProyecto != proyectoActual && proyecto.Estado is "Finalizado" or "Cancelado")
                 ModelState.AddModelError(nameof(modeloTarea.IdProyecto),
                     "No se pueden agregar tareas a un proyecto finalizado o cancelado.");
@@ -473,7 +526,7 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
         var idsUsuariosAsignados = modeloTarea.IdsUsuarios.ToList();
 
         ViewBag.Proyectos = new SelectList(
-            await contexto.Proyectos.AsNoTracking()
+            await ProyectosVisibles(contexto.Proyectos.AsNoTracking())
                 .Where(proyecto => (proyecto.EstadoActual.Nombre != "Finalizado" &&
                                     proyecto.EstadoActual.Nombre != "Cancelado") ||
                                    proyecto.IdProyecto == idProyectoSeleccionado)

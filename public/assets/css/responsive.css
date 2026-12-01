@@ -146,7 +146,11 @@ img {
   }
 
   .dos-col {
-    grid-template-columns: 1fr
+    grid-template-columns: minmax(0, 1fr)
+  }
+
+  .dos-col .card {
+    min-width: 0
   }
 }
 
@@ -199,6 +203,11 @@ img {
   table.grid th,
   table.grid td {
     padding: 8px 10px
+  }
+
+  .dos-col table.grid {
+    width: max-content;
+    min-width: 100%
   }
 
   .paginacion {

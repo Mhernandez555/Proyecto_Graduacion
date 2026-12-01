@@ -99,7 +99,21 @@ else
                     <td class="acciones acciones-centradas">
                         <div class="acciones-contenido">
                             <a class="btn small" asp-action="Detalle" asp-route-id="@proyecto.IdProyecto">Consultar</a>
-                            @if (Model.Total) { <a class="btn small" asp-action="Editar" asp-route-id="@proyecto.IdProyecto">Editar</a> }
+                            @if (Model.Total)
+                            {
+                                <a class="btn small" asp-action="Editar" asp-route-id="@proyecto.IdProyecto">Editar</a>
+                                @if (proyecto.TareasTotal == 0)
+                                {
+                                    <form asp-action="Eliminar" asp-route-id="@proyecto.IdProyecto" method="post"
+                                          onsubmit="return confirm('¿Está seguro de eliminar este proyecto?');">
+                                        <button type="submit" class="btn small">Eliminar</button>
+                                    </form>
+                                }
+                                else
+                                {
+                                    <button type="button" class="btn small" disabled title="Elimine primero las tareas del proyecto.">Eliminar</button>
+                                }
+                            }
                         </div>
                     </td>
                 </tr>

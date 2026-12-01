@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using Controlex.Web.Models;
 using Controlex.Web.Services;
@@ -202,6 +203,32 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
                 "IdEstado", "Nombre", proyecto.IdEstado);
         }
         return View(modeloVista);
+    }
+
+    [RequiereModulo("PROYECTOS", 2), HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Eliminar(int id)
+    {
+        await using var transaccion = await contexto.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var proyecto = await contexto.Proyectos.FindAsync(id);
+        if (proyecto is null) return NotFound();
+
+        var totalTareas = await contexto.Tareas.CountAsync(tarea => tarea.IdProyecto == id);
+        if (totalTareas > 0)
+        {
+            TempData["Error"] = $"No se puede eliminar el proyecto porque tiene {totalTareas} tarea(s).";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var asignaciones = await contexto.ProyectoUsuarios.Where(asignacion => asignacion.IdProyecto == id).ToListAsync();
+        contexto.ProyectoUsuarios.RemoveRange(asignaciones);
+        contexto.Proyectos.Remove(proyecto);
+        await contexto.SaveChangesAsync();
+        await bitacora.MovimientoAsync(IdActual, "PROYECTOS", "ELIMINACIÓN",
+            $"Proyecto eliminado: {proyecto.Codigo} - {proyecto.Nombre}");
+        await transaccion.CommitAsync();
+
+        TempData["Mensaje"] = "Proyecto eliminado.";
+        return RedirectToAction(nameof(Index));
     }
 
     [RequiereModulo("PROYECTOS", 2), HttpPost, ValidateAntiForgeryToken]

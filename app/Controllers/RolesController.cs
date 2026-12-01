@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using Controlex.Web.Models;
 using Controlex.Web.Services;
@@ -82,6 +83,28 @@ public class RolesController(ControlexDbContext contexto, BitacoraService bitaco
             ModelState.AddModelError("", "Debe existir al menos un rol administrador activo.");
         if (!ModelState.IsValid) return View("Formulario", modeloRol);
 
+        await using var transaccion = await contexto.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        await contexto.Entry(rol).ReloadAsync();
+        var eliminaAccesoDeAdministradores = rol.EsAdministrador && rol.Estado &&
+            (!modeloRol.EsAdministrador || !modeloRol.Estado);
+        if (eliminaAccesoDeAdministradores &&
+            await contexto.Usuarios.AnyAsync(usuario => usuario.IdRol == id && usuario.Estado))
+        {
+            var actorEsAdministradorIndependiente = await contexto.Usuarios.AnyAsync(usuario =>
+                usuario.IdUsuario == IdActual && usuario.IdRol != id && usuario.Estado &&
+                usuario.Rol.Estado && usuario.Rol.EsAdministrador);
+            if (!actorEsAdministradorIndependiente)
+                ModelState.AddModelError("", "Solo otro usuario administrador habilitado puede deshabilitar el rol de un administrador.");
+            else if (!await contexto.Usuarios.AnyAsync(usuario =>
+                         usuario.IdRol != id && usuario.Estado && usuario.Rol.Estado && usuario.Rol.EsAdministrador))
+                ModelState.AddModelError("", "Debe quedar al menos un usuario administrador habilitado.");
+        }
+        if (!ModelState.IsValid)
+        {
+            await transaccion.RollbackAsync();
+            return View("Formulario", modeloRol);
+        }
+
         rol.NombreRol = modeloRol.NombreRol.Trim(); rol.Descripcion = modeloRol.Descripcion?.Trim();
         rol.EsAdministrador = modeloRol.EsAdministrador; rol.Estado = modeloRol.Estado;
 
@@ -95,6 +118,7 @@ public class RolesController(ControlexDbContext contexto, BitacoraService bitaco
         }
         await contexto.SaveChangesAsync();
         await bitacora.MovimientoAsync(IdActual, "ROLES_PERMISOS", "MODIFICACIÓN", $"Rol modificado: {rol.NombreRol}");
+        await transaccion.CommitAsync();
 
         TempData["Mensaje"] = "Rol guardado. Los cambios de permisos se aplican en el próximo inicio de sesión de los usuarios.";
         return RedirectToAction(nameof(Index));

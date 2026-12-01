@@ -21,7 +21,7 @@
 }
 <div class="page-head">
     <p>@(Model.Total ? "Tareas de todos los proyectos." : "Tareas que tiene asignadas.")</p>
-    @if (Model.Total) { <a class="btn primary" asp-action="Crear">Nueva tarea</a> }
+    <a class="btn primary" asp-action="Crear">Nueva tarea</a>
 </div>
 
 <div class="card">
@@ -101,7 +101,11 @@ else
                     <td class="acciones acciones-centradas">
                         <div class="acciones-contenido">
                             <a class="btn small" asp-action="Detalle" asp-route-id="@tarea.IdTarea">Consultar</a>
-                            @if (Model.Total) { <a class="btn small" asp-action="Editar" asp-route-id="@tarea.IdTarea">Editar</a> }
+                            <a class="btn small" asp-action="Editar" asp-route-id="@tarea.IdTarea">Editar</a>
+                            <form asp-action="Eliminar" asp-route-id="@tarea.IdTarea" method="post"
+                                  onsubmit="return confirm('¿Está seguro de eliminar esta tarea?');">
+                                <button type="submit" class="btn small">Eliminar</button>
+                            </form>
                         </div>
                     </td>
                 </tr>

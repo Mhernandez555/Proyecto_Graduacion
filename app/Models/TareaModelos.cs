@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 namespace Controlex.Web.Models;
 
-/// <summary>Formulario de crear y editar tarea (solo acceso total a TAREAS).</summary>
+/// <summary>Formulario de crear y editar tareas.</summary>
 public class TareaViewModel
 {
     public int IdTarea { get; set; }
@@ -85,7 +85,7 @@ public class TareaDetalleViewModel
     public List<RegistroItem> Registros { get; set; } = new();
     public Paginacion Paginacion { get; set; } = new();
 
-    public bool PuedeEditar { get; set; }      // acceso total a TAREAS
+    public bool PuedeEditar { get; set; }      // acceso total o tarea asignada al usuario
     public bool VerCostos { get; set; }        // el costo por hora solo lo ve quien tiene acceso total
     public bool ElegirUsuario { get; set; }    // el acceso total puede registrar tiempo a nombre de cualquier asignado
     public int IdUsuarioActual { get; set; }

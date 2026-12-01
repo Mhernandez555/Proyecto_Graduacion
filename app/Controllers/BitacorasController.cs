@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 namespace Controlex.Web.Controllers;
 
-/// <summary>Consulta de bitácoras (RF-007, RF-011, RF-012). Al abrir se muestran los últimos registros.</summary>
+/// <resumen>Consulta de bitácoras (RF-007, RF-011, RF-012). Al abrir se muestran los últimos registros.</summary>
 [RequiereModulo("BITACORAS", 1)]
 public class BitacorasController(ControlexDbContext contexto, BitacoraService bitacora) : Controller
 {
