@@ -21,9 +21,10 @@ public class DashboardController(ControlexDbContext contexto) : Controller
             : filtroTareasSolicitado is "pendientes" or "proceso" or "vencidas"
                 ? filtroTareasSolicitado
                 : modeloInicio.VeEquipo ? "equipo" : "mias";
-        modeloInicio.FiltroProyectos = filtroProyectos?.ToLowerInvariant() == "ejecucion"
-            ? filtroProyectos.ToLowerInvariant()
-            : "todos";
+        var filtroProyectosSolicitado = filtroProyectos?.ToLowerInvariant();
+        modeloInicio.FiltroProyectos = filtroProyectosSolicitado is "ejecucion" or "planeacion"
+            ? filtroProyectosSolicitado
+            : "planeacion";
 
         // Tareas asignadas al usuario
         var tareasAsignadas = contexto.Tareas.AsNoTracking()
@@ -64,28 +65,21 @@ public class DashboardController(ControlexDbContext contexto) : Controller
 
         var proyectosVisibles = contexto.Proyectos.AsNoTracking();
         if (!modeloInicio.VeEquipo)
-        {
-            proyectosVisibles = proyectosVisibles.Where(proyecto =>
-                proyecto.IdResponsable == idActual ||
-                contexto.ProyectoUsuarios.Any(asignacion =>
-                    asignacion.IdProyecto == proyecto.IdProyecto && asignacion.IdUsuario == idActual) ||
-                contexto.Tareas.Any(tarea => tarea.IdProyecto == proyecto.IdProyecto &&
-                    contexto.TareaUsuarios.Any(asignacion =>
-                        asignacion.IdTarea == tarea.IdTarea && asignacion.IdUsuario == idActual)));
-        }
+            proyectosVisibles = proyectosVisibles.Where(proyecto => proyecto.IdResponsable == idActual);
 
-        var proyectosSinFinalizar = proyectosVisibles.Where(proyecto =>
-            proyecto.EstadoActual.Nombre != "Finalizado");
-        modeloInicio.ProyectosTotal = await proyectosSinFinalizar.CountAsync();
-        modeloInicio.ProyectosEnEjecucion = await proyectosSinFinalizar.CountAsync(proyecto =>
+        var proyectosEnPlaneacion = proyectosVisibles.Where(proyecto =>
+            proyecto.EstadoActual.Nombre == "Planificado");
+        var proyectosEnEjecucion = proyectosVisibles.Where(proyecto =>
             proyecto.EstadoActual.Nombre == "En ejecución");
         var consultaProyectos = modeloInicio.FiltroProyectos == "ejecucion"
-            ? proyectosSinFinalizar.Where(proyecto => proyecto.EstadoActual.Nombre == "En ejecución")
-            : proyectosSinFinalizar;
+            ? proyectosEnEjecucion
+            : proyectosEnPlaneacion;
+        modeloInicio.ProyectosEnPlaneacion = await proyectosEnPlaneacion.CountAsync();
+        modeloInicio.ProyectosEnEjecucion = await proyectosEnEjecucion.CountAsync();
         var totalProyectosFiltrados = await consultaProyectos.CountAsync();
         var tituloBaseProyectos = modeloInicio.FiltroProyectos == "ejecucion"
-            ? modeloInicio.VeEquipo ? "Proyectos en ejecución" : "Proyectos asignados en ejecución"
-            : modeloInicio.VeEquipo ? "Proyectos sin finalizar" : "Proyectos asignados sin finalizar";
+            ? modeloInicio.VeEquipo ? "Proyectos en ejecución" : "Mis proyectos en ejecución"
+            : modeloInicio.VeEquipo ? "Proyectos en planeación" : "Mis proyectos en planeación";
         modeloInicio.TituloProyectos = $"{tituloBaseProyectos} (total: {totalProyectosFiltrados})";
         modeloInicio.Proyectos = await consultaProyectos
             .OrderBy(proyecto => proyecto.FechaFin == null)

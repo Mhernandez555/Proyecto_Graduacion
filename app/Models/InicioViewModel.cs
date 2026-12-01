@@ -19,10 +19,10 @@ public class InicioViewModel
 
     // Vista del equipo: solo para quien tiene acceso total a proyectos
     public bool VeEquipo { get; set; }
-    public int ProyectosTotal { get; set; }
+    public int ProyectosEnPlaneacion { get; set; }
     public int ProyectosEnEjecucion { get; set; }
     public int TareasPendientesEquipo { get; set; }
-    public string FiltroProyectos { get; set; } = "todos";
+    public string FiltroProyectos { get; set; } = "planeacion";
     public string TituloProyectos { get; set; } = "";
     public List<ProyectoResumen> Proyectos { get; set; } = new();
 }

@@ -18,7 +18,7 @@
 <div class="page-head">
     <div>
         <h2 class="section-title">Resumen de pendientes</h2>
-        <p>Tareas por atender y proyectos sin finalizar.</p>
+        <p>Tareas por atender y proyectos en planeación.</p>
     </div>
 </div>
 
@@ -41,8 +41,8 @@
     <a class="stat stat-filter @(Model.FiltroProyectos == "ejecucion" ? "is-active" : "")" href="@UrlProyectos("ejecucion")" aria-current="@(Model.FiltroProyectos == "ejecucion" ? "page" : null)">
         <strong>@Model.ProyectosEnEjecucion</strong><span>@(Model.VeEquipo ? "Proyectos en ejecución" : "Mis proyectos en ejecución")</span>
     </a>
-    <a class="stat stat-filter @(Model.FiltroProyectos == "todos" ? "is-active" : "")" href="@UrlProyectos("todos")" aria-current="@(Model.FiltroProyectos == "todos" ? "page" : null)">
-        <strong>@Model.ProyectosTotal</strong><span>@(Model.VeEquipo ? "Proyectos sin finalizar" : "Mis proyectos sin finalizar")</span>
+    <a class="stat stat-filter @(Model.FiltroProyectos == "planeacion" ? "is-active" : "")" href="@UrlProyectos("planeacion")" aria-current="@(Model.FiltroProyectos == "planeacion" ? "page" : null)">
+        <strong>@Model.ProyectosEnPlaneacion</strong><span>@(Model.VeEquipo ? "Proyectos en planeación" : "Mis proyectos en planeación")</span>
     </a>
 </div>
 
