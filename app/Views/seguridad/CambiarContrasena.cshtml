@@ -7,14 +7,29 @@
 <div class="card narrow">
     <form asp-action="CambiarContrasena" method="post">
         <div class="field"><label asp-for="ContrasenaActual"></label>
-            <input asp-for="ContrasenaActual" type="password" autocomplete="current-password" />
+            <div class="password-input">
+                <input asp-for="ContrasenaActual" type="password" autocomplete="current-password" />
+                <button type="button" class="password-toggle" data-password-toggle aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                </button>
+            </div>
             <span asp-validation-for="ContrasenaActual" class="field-error"></span></div>
         <div class="field"><label asp-for="NuevaContrasena"></label>
-            <input asp-for="NuevaContrasena" type="password" autocomplete="new-password" />
+            <div class="password-input">
+                <input asp-for="NuevaContrasena" type="password" autocomplete="new-password" />
+                <button type="button" class="password-toggle" data-password-toggle aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                </button>
+            </div>
             <span class="hint">Mínimo 8 caracteres, con letras, números y caracteres especiales.</span>
             <span asp-validation-for="NuevaContrasena" class="field-error"></span></div>
         <div class="field"><label asp-for="ConfirmarContrasena"></label>
-            <input asp-for="ConfirmarContrasena" type="password" autocomplete="new-password" />
+            <div class="password-input">
+                <input asp-for="ConfirmarContrasena" type="password" autocomplete="new-password" />
+                <button type="button" class="password-toggle" data-password-toggle aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></svg>
+                </button>
+            </div>
             <span asp-validation-for="ConfirmarContrasena" class="field-error"></span></div>
         <div class="form-actions">
             <button type="submit" class="btn primary">Aceptar</button>

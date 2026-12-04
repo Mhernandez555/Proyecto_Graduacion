@@ -127,6 +127,14 @@
   color: #E2E8F0;
 }
 
+:root[data-tema="nocturno"] .password-toggle {
+  color: #CBD5E1;
+}
+
+:root[data-tema="nocturno"] .password-toggle:hover {
+  background: #1E293B;
+}
+
 :root[data-tema="nocturno"] .theme-toggle-labels {
   color: #94A3B8;
 }

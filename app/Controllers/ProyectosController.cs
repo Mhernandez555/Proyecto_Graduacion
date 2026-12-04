@@ -215,7 +215,9 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
         var totalTareas = await contexto.Tareas.CountAsync(tarea => tarea.IdProyecto == id);
         if (totalTareas > 0)
         {
-            TempData["Error"] = $"No se puede eliminar el proyecto porque tiene {totalTareas} tarea(s).";
+            var nombreTareas = totalTareas == 1 ? "tarea" : "tareas";
+            TempData["Error"] =
+                $"No se puede eliminar el proyecto: tiene {totalTareas} {nombreTareas}. Elimine primero las tareas del proyecto.";
             return RedirectToAction(nameof(Index));
         }
 
