@@ -6,9 +6,11 @@ namespace Controlex.Web.Services;
 public class ReporteService(ControlexDbContext contexto)
 {
     // ---------- RF-005: proyectos y rentabilidad ----------
-    public async Task<List<FilaRentabilidad>> RentabilidadAsync(RentabilidadFiltro filtro, int? pagina = null)
+    public async Task<List<FilaRentabilidad>> RentabilidadAsync(
+        RentabilidadFiltro filtro, int? pagina = null, int[]? idsProyectosPermitidos = null)
     {
-        IQueryable<VistaRentabilidad> consulta = ConsultaRentabilidad(filtro).OrderBy(proyecto => proyecto.Codigo);
+        IQueryable<VistaRentabilidad> consulta = ConsultaRentabilidad(filtro, idsProyectosPermitidos)
+            .OrderBy(proyecto => proyecto.Codigo);
         if (pagina is int paginaActual)
             consulta = consulta.Skip((paginaActual - 1) * Paginacion.FilasPorPagina)
                 .Take(Paginacion.FilasPorPagina);
@@ -18,24 +20,28 @@ public class ReporteService(ControlexDbContext contexto)
             proyecto.FechaInicio, proyecto.FechaFin, proyecto.PrecioVenta, proyecto.CostoAcumulado, proyecto.Rentabilidad)).ToList();
     }
 
-    public Task<int> ContarRentabilidadAsync(RentabilidadFiltro filtro) =>
-        ConsultaRentabilidad(filtro).CountAsync();
+    public Task<int> ContarRentabilidadAsync(RentabilidadFiltro filtro, int[]? idsProyectosPermitidos = null) =>
+        ConsultaRentabilidad(filtro, idsProyectosPermitidos).CountAsync();
 
-    public async Task<ResumenRentabilidad> ResumirRentabilidadAsync(RentabilidadFiltro filtro, int cantidad)
+    public async Task<ResumenRentabilidad> ResumirRentabilidadAsync(
+        RentabilidadFiltro filtro, int cantidad, int[]? idsProyectosPermitidos = null)
     {
-        var consulta = ConsultaRentabilidad(filtro);
+        var consulta = ConsultaRentabilidad(filtro, idsProyectosPermitidos);
         var ventas = await consulta.SumAsync(proyecto => (decimal?)proyecto.PrecioVenta) ?? 0m;
         var costos = await consulta.SumAsync(proyecto => (decimal?)proyecto.CostoAcumulado) ?? 0m;
         var rentabilidad = await consulta.SumAsync(proyecto => (decimal?)proyecto.Rentabilidad) ?? 0m;
         return new ResumenRentabilidad(cantidad, ventas, costos, rentabilidad);
     }
 
-    public async Task<string> DescribirAsync(RentabilidadFiltro filtro)
+    public async Task<string> DescribirAsync(RentabilidadFiltro filtro, int[]? idsProyectosPermitidos = null)
     {
+        var consultaProyectos = contexto.Proyectos.AsNoTracking().AsQueryable();
+        if (idsProyectosPermitidos is not null)
+            consultaProyectos = consultaProyectos.Where(proyecto => idsProyectosPermitidos.Contains(proyecto.IdProyecto));
         var proyecto = filtro.IdProyecto is int idProyecto
-            ? (await contexto.Proyectos.Where(proyecto => proyecto.IdProyecto == idProyecto)
+            ? (await consultaProyectos.Where(proyecto => proyecto.IdProyecto == idProyecto)
                 .Select(proyecto => proyecto.Codigo + " " + proyecto.Nombre).FirstOrDefaultAsync() ?? "—")
-            : "todos";
+            : idsProyectosPermitidos is null ? "todos" : "proyectos vinculados";
         return $"Proyecto: {proyecto}  |  Período (fecha de inicio): {Periodo(filtro.Desde, filtro.Hasta)}";
     }
 
@@ -94,9 +100,11 @@ public class ReporteService(ControlexDbContext contexto)
         return new ResumenTareas(cantidad, estimado, registrado, estimadoConTiempo, registrado);
     }
 
-    private IQueryable<VistaRentabilidad> ConsultaRentabilidad(RentabilidadFiltro filtro)
+    private IQueryable<VistaRentabilidad> ConsultaRentabilidad(RentabilidadFiltro filtro, int[]? idsProyectosPermitidos)
     {
         var consulta = contexto.RentabilidadProyectos.AsNoTracking().AsQueryable();
+        if (idsProyectosPermitidos is not null)
+            consulta = consulta.Where(proyecto => idsProyectosPermitidos.Contains(proyecto.IdProyecto));
         if (filtro.IdProyecto is int idProyecto) consulta = consulta.Where(proyecto => proyecto.IdProyecto == idProyecto);
         if (filtro.Desde is DateTime fechaInicial)
         {

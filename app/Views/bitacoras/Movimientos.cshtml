@@ -2,16 +2,20 @@
 @{
     ViewData["Title"] = "Bitácora de movimientos de usuario";
     var filtro = Model.Filtro;
+    var total = (bool)ViewBag.Total;
 }
 <div class="card">
     <form method="get" asp-action="Movimientos" class="filtros">
-        <div class="field">
-            <label for="IdUsuario">Usuario</label>
-            <select id="IdUsuario" name="IdUsuario">
-                <option value="">Todos</option>
-                @foreach (var opcion in (SelectList)ViewBag.Usuarios) { <option value="@opcion.Value" selected="@opcion.Selected">@opcion.Text</option> }
-            </select>
-        </div>
+        @if (total)
+        {
+            <div class="field">
+                <label for="IdUsuario">Usuario</label>
+                <select id="IdUsuario" name="IdUsuario">
+                    <option value="">Todos</option>
+                    @foreach (var opcion in (SelectList)ViewBag.Usuarios) { <option value="@opcion.Value" selected="@opcion.Selected">@opcion.Text</option> }
+                </select>
+            </div>
+        }
         <div class="field">
             <label for="TipoMovimiento">Tipo de movimiento</label>
             <select id="TipoMovimiento" name="TipoMovimiento">

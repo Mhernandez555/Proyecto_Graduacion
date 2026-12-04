@@ -23,13 +23,7 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
     private IQueryable<Proyecto> Visibles(IQueryable<Proyecto> consulta)
     {
         if (Total) return consulta;
-        var idUsuarioActual = IdActual;
-        return consulta.Where(proyecto => proyecto.IdResponsable == idUsuarioActual ||
-            contexto.ProyectoUsuarios.Any(asignacion => asignacion.IdProyecto == proyecto.IdProyecto &&
-                asignacion.IdUsuario == idUsuarioActual) ||
-            contexto.Tareas.Any(tarea => tarea.IdProyecto == proyecto.IdProyecto &&
-                contexto.TareaUsuarios.Any(asignacion => asignacion.IdTarea == tarea.IdTarea &&
-                    asignacion.IdUsuario == idUsuarioActual)));
+        return PermisoService.ProyectosVisibles(contexto, consulta, IdActual);
     }
 
     private Task<bool> Participa(int idProyecto) =>
@@ -104,7 +98,14 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
         }).ToListAsync();
 
         var idsProyectos = proyectos.Select(proyecto => proyecto.IdProyecto).ToList();
-        var tareas = (await contexto.Tareas.AsNoTracking().Where(tarea => idsProyectos.Contains(tarea.IdProyecto))
+        var consultaTareas = contexto.Tareas.AsNoTracking().Where(tarea => idsProyectos.Contains(tarea.IdProyecto));
+        if (!Total)
+        {
+            var idUsuarioActual = IdActual;
+            consultaTareas = consultaTareas.Where(tarea => contexto.TareaUsuarios.Any(asignacion =>
+                asignacion.IdTarea == tarea.IdTarea && asignacion.IdUsuario == idUsuarioActual));
+        }
+        var tareas = (await consultaTareas
             .Select(tarea => new { tarea.IdProyecto, Completada = tarea.EstadoActual.Nombre == "Completada" }).ToListAsync())
             .ToLookup(tarea => tarea.IdProyecto);
         var finanzas = Total
@@ -122,8 +123,13 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
                 Total ? finanzasProyecto?.Rentabilidad ?? proyecto.PrecioVenta : null);
         }).ToList();
 
+        var clientesVisibles = Total
+            ? contexto.Clientes.AsNoTracking()
+            : contexto.Clientes.AsNoTracking().Where(cliente =>
+                PermisoService.ProyectosVisibles(contexto, contexto.Proyectos.AsNoTracking(), IdActual)
+                    .Any(proyecto => proyecto.IdCliente == cliente.IdCliente));
         ViewBag.Clientes = new SelectList(
-            await contexto.Clientes.AsNoTracking().OrderBy(cliente => cliente.NombreCliente).ToListAsync(),
+            await clientesVisibles.OrderBy(cliente => cliente.NombreCliente).ToListAsync(),
             "IdCliente", "NombreCliente", idCliente);
         ViewBag.Estados = new SelectList(
             await contexto.Estados.AsNoTracking().Where(estado => estado.TipoEstado == "PROYECTO")
@@ -215,9 +221,9 @@ public class ProyectosController(ControlexDbContext contexto, BitacoraService bi
         var totalTareas = await contexto.Tareas.CountAsync(tarea => tarea.IdProyecto == id);
         if (totalTareas > 0)
         {
-            var nombreTareas = totalTareas == 1 ? "tarea" : "tareas";
+            var detalleTareas = totalTareas == 1 ? "1 tarea asignada" : $"{totalTareas} tareas asignadas";
             TempData["Error"] =
-                $"No se puede eliminar el proyecto: tiene {totalTareas} {nombreTareas}. Elimine primero las tareas del proyecto.";
+                $"No se puede eliminar el proyecto porque tiene {detalleTareas}. Elimínelas primero.";
             return RedirectToAction(nameof(Index));
         }
 

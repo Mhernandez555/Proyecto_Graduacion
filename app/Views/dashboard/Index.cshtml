@@ -32,17 +32,17 @@
     <a class="stat stat-filter @(Model.MisVencidas > 0 ? "bad" : "") @(Model.FiltroTareas == "vencidas" ? "is-active" : "")" href="@UrlTareas("vencidas")" aria-current="@(Model.FiltroTareas == "vencidas" ? "page" : null)">
         <strong>@Model.MisVencidas</strong><span>Mis tareas vencidas</span>
     </a>
-    @if (Model.VeEquipo)
+    @if (Model.VeEquipoTareas)
     {
         <a class="stat stat-filter warn @(Model.FiltroTareas == "equipo" ? "is-active" : "")" href="@UrlTareas("equipo")" aria-current="@(Model.FiltroTareas == "equipo" ? "page" : null)">
             <strong>@Model.TareasPendientesEquipo</strong><span>Tareas sin completar (equipo)</span>
         </a>
     }
     <a class="stat stat-filter @(Model.FiltroProyectos == "ejecucion" ? "is-active" : "")" href="@UrlProyectos("ejecucion")" aria-current="@(Model.FiltroProyectos == "ejecucion" ? "page" : null)">
-        <strong>@Model.ProyectosEnEjecucion</strong><span>@(Model.VeEquipo ? "Proyectos en ejecución" : "Mis proyectos en ejecución")</span>
+        <strong>@Model.ProyectosEnEjecucion</strong><span>@(Model.VeEquipoProyectos ? "Proyectos en ejecución" : "Mis proyectos en ejecución")</span>
     </a>
     <a class="stat stat-filter @(Model.FiltroProyectos == "planeacion" ? "is-active" : "")" href="@UrlProyectos("planeacion")" aria-current="@(Model.FiltroProyectos == "planeacion" ? "page" : null)">
-        <strong>@Model.ProyectosEnPlaneacion</strong><span>@(Model.VeEquipo ? "Proyectos en planeación" : "Mis proyectos en planeación")</span>
+        <strong>@Model.ProyectosEnPlaneacion</strong><span>@(Model.VeEquipoProyectos ? "Proyectos en planeación" : "Mis proyectos en planeación")</span>
     </a>
 </div>
 

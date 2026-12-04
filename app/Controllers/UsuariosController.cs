@@ -23,14 +23,14 @@ public class UsuariosController(ControlexDbContext contexto, BitacoraService bit
         return View(new UsuariosIndexViewModel { Filas = usuarios, Paginacion = paginacion });
     }
 
-    [HttpGet]
+    [RequiereModulo("USUARIOS", 2), HttpGet]
     public async Task<IActionResult> Crear()
     {
         await CargarRoles();
         return View("Formulario", new UsuarioViewModel());
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("USUARIOS", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(UsuarioViewModel modeloUsuario)
     {
         if (string.IsNullOrEmpty(modeloUsuario.Contrasena)) ModelState.AddModelError(nameof(modeloUsuario.Contrasena), "Ingrese la contraseña.");
@@ -59,7 +59,7 @@ public class UsuariosController(ControlexDbContext contexto, BitacoraService bit
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet]
+    [RequiereModulo("USUARIOS", 2), HttpGet]
     public async Task<IActionResult> Editar(int id)
     {
         var usuario = await contexto.Usuarios.FindAsync(id);
@@ -74,7 +74,7 @@ public class UsuariosController(ControlexDbContext contexto, BitacoraService bit
         });
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("USUARIOS", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Editar(int id, UsuarioViewModel modeloUsuario)
     {
         modeloUsuario.IdUsuario = id;
@@ -137,7 +137,7 @@ public class UsuariosController(ControlexDbContext contexto, BitacoraService bit
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("USUARIOS", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CambiarEstado(int id)
     {
         await using var transaccion = await contexto.Database.BeginTransactionAsync(IsolationLevel.Serializable);

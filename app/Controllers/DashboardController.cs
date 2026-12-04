@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Controlex.Web.Models;
+using Controlex.Web.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -13,14 +14,15 @@ public class DashboardController(ControlexDbContext contexto) : Controller
         var hoy = DateOnly.FromDateTime(DateTime.Today);
         var modeloInicio = new InicioViewModel
         {
-            VeEquipo = int.TryParse(User.FindFirst("perm:PROYECTOS")?.Value, out var nivel) && nivel >= 2
+            VeEquipoTareas = int.TryParse(User.FindFirst("perm:TAREAS")?.Value, out var nivelTareas) && nivelTareas >= 2,
+            VeEquipoProyectos = int.TryParse(User.FindFirst("perm:PROYECTOS")?.Value, out var nivelProyectos) && nivelProyectos >= 2
         };
         var filtroTareasSolicitado = filtroTareas?.ToLowerInvariant();
-        modeloInicio.FiltroTareas = modeloInicio.VeEquipo && filtroTareasSolicitado == "equipo"
+        modeloInicio.FiltroTareas = modeloInicio.VeEquipoTareas && filtroTareasSolicitado == "equipo"
             ? "equipo"
             : filtroTareasSolicitado is "pendientes" or "proceso" or "vencidas"
                 ? filtroTareasSolicitado
-                : modeloInicio.VeEquipo ? "equipo" : "mias";
+                : modeloInicio.VeEquipoTareas ? "equipo" : "mias";
         var filtroProyectosSolicitado = filtroProyectos?.ToLowerInvariant();
         modeloInicio.FiltroProyectos = filtroProyectosSolicitado is "ejecucion" or "planeacion"
             ? filtroProyectosSolicitado
@@ -64,8 +66,8 @@ public class DashboardController(ControlexDbContext contexto) : Controller
             .ToListAsync();
 
         var proyectosVisibles = contexto.Proyectos.AsNoTracking();
-        if (!modeloInicio.VeEquipo)
-            proyectosVisibles = proyectosVisibles.Where(proyecto => proyecto.IdResponsable == idActual);
+        if (!modeloInicio.VeEquipoProyectos)
+            proyectosVisibles = PermisoService.ProyectosVisibles(contexto, proyectosVisibles, idActual);
 
         var proyectosEnPlaneacion = proyectosVisibles.Where(proyecto =>
             proyecto.EstadoActual.Nombre == "Planificado");
@@ -78,8 +80,8 @@ public class DashboardController(ControlexDbContext contexto) : Controller
         modeloInicio.ProyectosEnEjecucion = await proyectosEnEjecucion.CountAsync();
         var totalProyectosFiltrados = await consultaProyectos.CountAsync();
         var tituloBaseProyectos = modeloInicio.FiltroProyectos == "ejecucion"
-            ? modeloInicio.VeEquipo ? "Proyectos en ejecución" : "Mis proyectos en ejecución"
-            : modeloInicio.VeEquipo ? "Proyectos en planeación" : "Mis proyectos en planeación";
+            ? modeloInicio.VeEquipoProyectos ? "Proyectos en ejecución" : "Mis proyectos en ejecución"
+            : modeloInicio.VeEquipoProyectos ? "Proyectos en planeación" : "Mis proyectos en planeación";
         modeloInicio.TituloProyectos = $"{tituloBaseProyectos} (total: {totalProyectosFiltrados})";
         modeloInicio.Proyectos = await consultaProyectos
             .OrderBy(proyecto => proyecto.FechaFin == null)
@@ -90,7 +92,7 @@ public class DashboardController(ControlexDbContext contexto) : Controller
                 proyecto.Cliente.NombreCliente, proyecto.EstadoActual.Nombre, proyecto.FechaFin))
             .ToListAsync();
 
-        if (modeloInicio.VeEquipo)
+        if (modeloInicio.VeEquipoTareas)
             modeloInicio.TareasPendientesEquipo = await contexto.Tareas.CountAsync(tarea =>
                 tarea.EstadoActual.Nombre != "Completada");
 

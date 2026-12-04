@@ -1,8 +1,11 @@
 @model ClientesIndexViewModel
-@{ ViewData["Title"] = "Mantenimiento de clientes"; }
+@{
+    ViewData["Title"] = "Mantenimiento de clientes";
+    var total = int.TryParse(User.FindFirst("perm:CLIENTES")?.Value, out var nivel) && nivel >= 2;
+}
 <div class="page-head">
-    <p>Clientes de WallRed que se asocian a los proyectos.</p>
-    <a class="btn primary" asp-action="Crear">Nuevo cliente</a>
+    <p>@(total ? "Clientes de WallRed que se asocian a los proyectos." : "Clientes de sus proyectos (solo lectura).")</p>
+    @if (total) { <a class="btn primary" asp-action="Crear">Nuevo cliente</a> }
 </div>
 <div class="card"><div class="table-wrap">
     <form method="get" asp-action="Index" class="clientes-busqueda" role="search">
@@ -16,7 +19,7 @@
         }
     </form>
     <table class="grid">
-        <thead><tr><th>Identificación</th><th>Cliente</th><th>Tipo</th><th>Contacto</th><th>Teléfono</th><th>Correo</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <thead><tr><th>Identificación</th><th>Cliente</th><th>Tipo</th><th>Contacto</th><th>Teléfono</th><th>Correo</th><th>Estado</th>@if (total) { <th>Acciones</th> }</tr></thead>
         <tbody>
         @foreach (var cliente in Model.Filas)
         {
@@ -28,12 +31,15 @@
                 <td>@cliente.Telefono1</td>
                 <td>@cliente.Correo</td>
                 <td><span class="pill @(cliente.Estado ? "ok" : "off")">@(cliente.Estado ? "Activo" : "Inactivo")</span></td>
-                <td class="acciones">
-                    <a class="btn small" asp-action="Editar" asp-route-id="@cliente.IdCliente">Editar</a>
-                    <form asp-action="CambiarEstado" asp-route-id="@cliente.IdCliente" method="post">
-                        <button type="submit" class="btn small">@(cliente.Estado ? "Inhabilitar" : "Habilitar")</button>
-                    </form>
-                </td>
+                @if (total)
+                {
+                    <td class="acciones">
+                        <a class="btn small" asp-action="Editar" asp-route-id="@cliente.IdCliente">Editar</a>
+                        <form asp-action="CambiarEstado" asp-route-id="@cliente.IdCliente" method="post">
+                            <button type="submit" class="btn small">@(cliente.Estado ? "Inhabilitar" : "Habilitar")</button>
+                        </form>
+                    </td>
+                }
             </tr>
         }
         </tbody>

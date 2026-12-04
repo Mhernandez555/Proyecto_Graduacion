@@ -8,7 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 namespace Controlex.Web.Controllers;
 
-public class AccountController(ControlexDbContext contexto, PermisoService permisos, BitacoraService bitacora) : Controller
+public class AccountController(ControlexDbContext contexto, PermisoService permisos, BitacoraService bitacora,
+    IntentosLoginService intentosLogin) : Controller
 {
     [AllowAnonymous, HttpGet]
     public IActionResult Login() =>
@@ -17,6 +18,10 @@ public class AccountController(ControlexDbContext contexto, PermisoService permi
     [AllowAnonymous, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Login(LoginViewModel vistalogin)
     {
+        var direccionIp = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "desconocida";
+        if (intentosLogin.ObtenerEspera(direccionIp) is TimeSpan espera)
+            return VistaBloqueada(vistalogin, espera);
+
         if (!ModelState.IsValid) return View(vistalogin);
 
         var usuario = await contexto.Usuarios.Include(usuario => usuario.Rol)
@@ -24,12 +29,16 @@ public class AccountController(ControlexDbContext contexto, PermisoService permi
         if (usuario is null || !usuario.Estado || !usuario.Rol.Estado || !PasswordHasher.Verify(vistalogin.Contrasena, usuario.ContrasenaHash))
         {
             if (usuario is not null) await bitacora.MovimientoAsync(usuario.IdUsuario, "SEGURIDAD", "LOGIN FALLIDO", null);
+            var tiempoBloqueo = intentosLogin.RegistrarFallo(direccionIp);
             vistalogin.Contrasena = "";
             ModelState.Clear();
-            ModelState.AddModelError("", "Usuario o contraseña incorrectos.");   // ventana de alerta (RF-001)
+            ModelState.AddModelError("", tiempoBloqueo is TimeSpan duracion
+                ? MensajeBloqueo(duracion)
+                : "Usuario o contraseña incorrectos.");
             return View(vistalogin);
         }
 
+        intentosLogin.RegistrarExito(direccionIp);
         var niveles = await permisos.NivelesAsync(usuario);
         var idIngreso = await bitacora.IngresoAsync(usuario.IdUsuario);
 
@@ -51,6 +60,17 @@ public class AccountController(ControlexDbContext contexto, PermisoService permi
             ? RedirectToAction("CambiarContrasena", "Seguridad")
             : RedirectToAction("Index", "Home");
     }
+
+    private IActionResult VistaBloqueada(LoginViewModel vistalogin, TimeSpan espera)
+    {
+        vistalogin.Contrasena = "";
+        ModelState.Clear();
+        ModelState.AddModelError("", MensajeBloqueo(espera));
+        return View(vistalogin);
+    }
+
+    private static string MensajeBloqueo(TimeSpan espera) =>
+        $"Se superó el límite de 3 intentos fallidos. Espere {Math.Max(1, (int)Math.Ceiling(espera.TotalSeconds))} segundos antes de volver a intentar.";
 
     [Authorize, HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Logout()   // RF-015

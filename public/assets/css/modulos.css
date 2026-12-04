@@ -11,6 +11,51 @@ a.btn {
     font-size: 12px
 }
 
+.btn.primary.project-delete-allowed {
+    background: #16A34A;
+    border-color: #16A34A;
+    color: #fff
+}
+
+.btn.primary.project-delete-allowed:hover {
+    background: #15803D;
+    border-color: #15803D
+}
+
+.btn.primary.project-delete-blocked {
+    background: #DC2626;
+    border-color: #DC2626;
+    color: #fff
+}
+
+.btn.primary.project-delete-blocked:hover {
+    background: #B91C1C;
+    border-color: #B91C1C
+}
+
+.delete-notification {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px
+}
+
+.delete-notification[hidden] {
+    display: none
+}
+
+.delete-notification.delete-confirmation {
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1E3A8A
+}
+
+.delete-notification-actions {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px
+}
+
 .page-head {
     display: flex;
     justify-content: space-between;
@@ -303,7 +348,7 @@ td.acciones form {
 }
 
 .perm-table {
-    max-width: 520px;
+    width: 100%;
     margin-top: 6px
 }
 
@@ -324,4 +369,11 @@ td.acciones form {
 
 .card.narrow {
     max-width: 520px
+}
+
+@media (max-width: 600px) {
+    .delete-notification {
+        align-items: flex-start;
+        flex-direction: column
+    }
 }

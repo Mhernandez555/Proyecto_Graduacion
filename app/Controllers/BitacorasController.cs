@@ -12,10 +12,12 @@ namespace Controlex.Web.Controllers;
 public class BitacorasController(ControlexDbContext contexto, BitacoraService bitacora) : Controller
 {
     private int IdActual => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool Total => int.TryParse(User.FindFirst("perm:BITACORAS")?.Value, out var nivel) && nivel >= 2;
 
     // ---------- RF-011: ingresos y salidas ----------
     public async Task<IActionResult> Ingresos(IngresosFiltro filtro, string? consultar)
     {
+        if (!Total) filtro.IdUsuario = IdActual;
         var consulta = from ingreso in contexto.BitacoraIngresos.AsNoTracking()
                        join usuario in contexto.Usuarios.AsNoTracking() on ingreso.IdUsuario equals usuario.IdUsuario
                        select new { ingreso, usuario };
@@ -44,13 +46,15 @@ public class BitacorasController(ControlexDbContext contexto, BitacoraService bi
 
         if (consultar is not null)
             await bitacora.MovimientoAsync(IdActual, "BITACORAS", "CONSULTA", "Bitácora de ingresos");
-        await CargarUsuarios(filtro.IdUsuario);
+        ViewBag.Total = Total;
+        if (Total) await CargarUsuarios(filtro.IdUsuario);
         return View(new IngresosViewModel { Filtro = filtro, Filas = filas, Paginacion = paginacion });
     }
 
     // ---------- RF-012: movimientos ----------
     public async Task<IActionResult> Movimientos(MovimientosFiltro filtro, string? consultar)
     {
+        if (!Total) filtro.IdUsuario = IdActual;
         var consulta = from movimiento in contexto.BitacoraMovimientos.AsNoTracking()
                        join usuario in contexto.Usuarios.AsNoTracking() on movimiento.IdUsuario equals usuario.IdUsuario
                        select new { movimiento, usuario };
@@ -84,10 +88,13 @@ public class BitacorasController(ControlexDbContext contexto, BitacoraService bi
 
         if (consultar is not null)
             await bitacora.MovimientoAsync(IdActual, "BITACORAS", "CONSULTA", "Bitácora de movimientos");
-        await CargarUsuarios(filtro.IdUsuario);
-        ViewBag.Tipos = new SelectList(await contexto.BitacoraMovimientos.AsNoTracking()
+        ViewBag.Total = Total;
+        if (Total) await CargarUsuarios(filtro.IdUsuario);
+        var movimientosFiltrados = contexto.BitacoraMovimientos.AsNoTracking();
+        if (!Total) movimientosFiltrados = movimientosFiltrados.Where(movimiento => movimiento.IdUsuario == IdActual);
+        ViewBag.Tipos = new SelectList(await movimientosFiltrados
             .Select(movimiento => movimiento.TipoMovimiento).Distinct().OrderBy(tipo => tipo).ToListAsync(), filtro.TipoMovimiento);
-        ViewBag.Modulos = new SelectList(await contexto.BitacoraMovimientos.AsNoTracking()
+        ViewBag.Modulos = new SelectList(await movimientosFiltrados
             .Select(movimiento => movimiento.Modulo).Distinct().OrderBy(modulo => modulo).ToListAsync(), filtro.Modulo);
         return View(new MovimientosViewModel { Filtro = filtro, Filas = filas, Paginacion = paginacion });
     }

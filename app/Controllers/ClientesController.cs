@@ -11,11 +11,16 @@ namespace Controlex.Web.Controllers;
 public class ClientesController(ControlexDbContext contexto, BitacoraService bitacora) : Controller
 {
     private int IdActual => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    private bool Total => int.TryParse(User.FindFirst("perm:CLIENTES")?.Value, out var nivel) && nivel >= 2;
 
     public async Task<IActionResult> Index(string? busqueda, int pagina = 1)
     {
         var termino = busqueda?.Trim();
         var consulta = contexto.Clientes.AsNoTracking().AsQueryable();
+        if (!Total)
+            consulta = consulta.Where(cliente =>
+                PermisoService.ProyectosVisibles(contexto, contexto.Proyectos.AsNoTracking(), IdActual)
+                    .Any(proyecto => proyecto.IdCliente == cliente.IdCliente));
         if (!string.IsNullOrWhiteSpace(termino))
         {
             consulta = consulta.Where(cliente =>
@@ -38,14 +43,14 @@ public class ClientesController(ControlexDbContext contexto, BitacoraService bit
         return View(new ClientesIndexViewModel { Filas = clientes, Paginacion = paginacion, Busqueda = termino });
     }
 
-    [HttpGet]
+    [RequiereModulo("CLIENTES", 2), HttpGet]
     public async Task<IActionResult> Crear()
     {
         await CargarTipos();
         return View("Formulario", new ClienteViewModel());
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("CLIENTES", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(ClienteViewModel modeloCliente)
     {
         await ValidarUnicos(modeloCliente);
@@ -65,7 +70,7 @@ public class ClientesController(ControlexDbContext contexto, BitacoraService bit
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet]
+    [RequiereModulo("CLIENTES", 2), HttpGet]
     public async Task<IActionResult> Editar(int id)
     {
         var cliente = await contexto.Clientes.FindAsync(id);
@@ -79,7 +84,7 @@ public class ClientesController(ControlexDbContext contexto, BitacoraService bit
         });
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("CLIENTES", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Editar(int id, ClienteViewModel modeloCliente)
     {
         modeloCliente.IdCliente = id;
@@ -98,7 +103,7 @@ public class ClientesController(ControlexDbContext contexto, BitacoraService bit
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("CLIENTES", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> CambiarEstado(int id)
     {
         var cliente = await contexto.Clientes.FindAsync(id);

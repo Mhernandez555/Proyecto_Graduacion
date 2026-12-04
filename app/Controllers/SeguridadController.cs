@@ -31,9 +31,10 @@ public class SeguridadController(ControlexDbContext contexto, BitacoraService bi
             ModelState.AddModelError(nameof(modeloContrasena.NuevaContrasena), error);
             return View(modeloContrasena);
         }
-        if (modeloContrasena.NuevaContrasena == modeloContrasena.ContrasenaActual)
+        if (PasswordHasher.Verify(modeloContrasena.NuevaContrasena, usuario.ContrasenaHash))
         {
-            ModelState.AddModelError(nameof(modeloContrasena.NuevaContrasena), "La nueva contraseña debe ser distinta de la actual.");
+            ModelState.AddModelError(nameof(modeloContrasena.NuevaContrasena),
+                "La nueva contraseña no puede ser igual a la contraseña anterior.");
             return View(modeloContrasena);
         }
 

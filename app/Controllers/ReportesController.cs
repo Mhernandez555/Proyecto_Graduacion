@@ -11,6 +11,8 @@ public class ReportesController(ControlexDbContext contexto, ReporteService repo
 {
     private int IdActual => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     private string NombreActual => User.FindFirst("nombre_completo")?.Value ?? "";
+    private bool RentabilidadTotal =>
+        int.TryParse(User.FindFirst("perm:REP_RENTABILIDAD")?.Value, out var nivel) && nivel >= 2;
 
     /// <summary>Con acceso parcial a REP_TAREAS (Empleado) solo se consultan las tareas propias.</summary>
     private bool SoloPropias => !(int.TryParse(User.FindFirst("perm:REP_TAREAS")?.Value, out var nivel) && nivel >= 2);
@@ -19,28 +21,30 @@ public class ReportesController(ControlexDbContext contexto, ReporteService repo
     [RequiereModulo("REP_RENTABILIDAD", 1)]
     public async Task<IActionResult> Rentabilidad(RentabilidadFiltro filtro, string? consultar)
     {
+        var idsProyectosPermitidos = await ObtenerProyectosRentabilidadAsync();
         var modeloVista = new RentabilidadViewModel { Filtro = filtro };
         if (consultar is not null)
         {
-            var total = await reportes.ContarRentabilidadAsync(filtro);
+            var total = await reportes.ContarRentabilidadAsync(filtro, idsProyectosPermitidos);
             modeloVista.Paginacion = Paginacion.Crear("Reportes", nameof(Rentabilidad), filtro.Pagina, total,
                 RutaRentabilidad(filtro));
             filtro.Pagina = modeloVista.Paginacion.Pagina;
-            modeloVista.Filas = await reportes.RentabilidadAsync(filtro, filtro.Pagina);
-            modeloVista.Resumen = await reportes.ResumirRentabilidadAsync(filtro, total);
+            modeloVista.Filas = await reportes.RentabilidadAsync(filtro, filtro.Pagina, idsProyectosPermitidos);
+            modeloVista.Resumen = await reportes.ResumirRentabilidadAsync(filtro, total, idsProyectosPermitidos);
             modeloVista.Consultado = true;
             await bitacora.MovimientoAsync(IdActual, "REP_RENTABILIDAD", "CONSULTA",
-                Recortar(await reportes.DescribirAsync(filtro)));
+                Recortar(await reportes.DescribirAsync(filtro, idsProyectosPermitidos)));
         }
-        await CargarProyectos(filtro.IdProyecto);
+        await CargarProyectos(filtro.IdProyecto, idsProyectosPermitidos);
         return View(modeloVista);
     }
 
     [RequiereModulo("REP_RENTABILIDAD", 1)]
     public async Task<IActionResult> RentabilidadPdf(RentabilidadFiltro filtro)
     {
-        var filas = await reportes.RentabilidadAsync(filtro);
-        var descripcion = await reportes.DescribirAsync(filtro);
+        var idsProyectosPermitidos = await ObtenerProyectosRentabilidadAsync();
+        var filas = await reportes.RentabilidadAsync(filtro, idsProyectosPermitidos: idsProyectosPermitidos);
+        var descripcion = await reportes.DescribirAsync(filtro, idsProyectosPermitidos);
         await bitacora.MovimientoAsync(IdActual, "REP_RENTABILIDAD", "EXPORTAR PDF", Recortar(descripcion));
         return Pdf(ReportePdf.Rentabilidad(filas, descripcion, NombreActual), "rentabilidad");
     }
@@ -113,15 +117,26 @@ public class ReportesController(ControlexDbContext contexto, ReporteService repo
         return valoresRuta;
     }
 
-    private async Task CargarProyectos(int? idProyectoSeleccionado) =>
+    private async Task<int[]?> ObtenerProyectosRentabilidadAsync() =>
+        RentabilidadTotal ? null : await PermisoService.ProyectosVisibles(
+            contexto, contexto.Proyectos.AsNoTracking(), IdActual)
+            .Select(proyecto => proyecto.IdProyecto).ToArrayAsync();
+
+    private async Task CargarProyectos(int? idProyectoSeleccionado, int[]? idsPermitidos = null) =>
         ViewBag.Proyectos = new SelectList(
-            await contexto.Proyectos.AsNoTracking().OrderBy(proyecto => proyecto.Codigo)
+            await FiltrarProyectos(idsPermitidos).OrderBy(proyecto => proyecto.Codigo)
                 .Select(proyecto => new { proyecto.IdProyecto, Texto = proyecto.Codigo + " · " + proyecto.Nombre }).ToListAsync(),
             "IdProyecto", "Texto", idProyectoSeleccionado);
 
     private async Task CargarFiltrosTareas(TareasFiltro filtro)
     {
-        await CargarProyectos(filtro.IdProyecto);
+        int[]? idsProyectos = null;
+        if (SoloPropias)
+            idsProyectos = await contexto.Tareas.AsNoTracking()
+                .Where(tarea => contexto.TareaUsuarios.Any(asignacion =>
+                    asignacion.IdTarea == tarea.IdTarea && asignacion.IdUsuario == IdActual))
+                .Select(tarea => tarea.IdProyecto).Distinct().ToArrayAsync();
+        await CargarProyectos(filtro.IdProyecto, idsProyectos);
         ViewBag.Usuarios = new SelectList(
             await contexto.Usuarios.AsNoTracking().Where(usuario => usuario.Estado).OrderBy(usuario => usuario.Nombre)
                 .Select(usuario => new { usuario.IdUsuario, Texto = usuario.Nombre + " " + usuario.Apellido1 }).ToListAsync(),
@@ -130,5 +145,11 @@ public class ReportesController(ControlexDbContext contexto, ReporteService repo
             await contexto.Estados.AsNoTracking().Where(estado => estado.TipoEstado == "TAREA")
                 .OrderBy(estado => estado.IdEstado).ToListAsync(),
             "IdEstado", "Nombre", filtro.IdEstado);
+    }
+
+    private IQueryable<Proyecto> FiltrarProyectos(int[]? idsPermitidos)
+    {
+        var consulta = contexto.Proyectos.AsNoTracking();
+        return idsPermitidos is null ? consulta : consulta.Where(proyecto => idsPermitidos.Contains(proyecto.IdProyecto));
     }
 }

@@ -20,7 +20,7 @@ public class RolesController(ControlexDbContext contexto, BitacoraService bitaco
         return View(new RolesIndexViewModel { Filas = roles, Paginacion = paginacion });
     }
 
-    [HttpGet]
+    [RequiereModulo("ROLES_PERMISOS", 2), HttpGet]
     public IActionResult Crear()
     {
         var modeloRol = new RolViewModel();
@@ -28,7 +28,7 @@ public class RolesController(ControlexDbContext contexto, BitacoraService bitaco
         return View("Formulario", modeloRol);
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("ROLES_PERMISOS", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Crear(RolViewModel modeloRol)
     {
         Normalizar(modeloRol);
@@ -49,7 +49,7 @@ public class RolesController(ControlexDbContext contexto, BitacoraService bitaco
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpGet]
+    [RequiereModulo("ROLES_PERMISOS", 2), HttpGet]
     public async Task<IActionResult> Editar(int id)
     {
         var rol = await contexto.Roles.FindAsync(id);
@@ -66,7 +66,7 @@ public class RolesController(ControlexDbContext contexto, BitacoraService bitaco
         return View("Formulario", modeloRol);
     }
 
-    [HttpPost, ValidateAntiForgeryToken]
+    [RequiereModulo("ROLES_PERMISOS", 2), HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Editar(int id, RolViewModel modeloRol)
     {
         modeloRol.IdRol = id;

@@ -17,8 +17,9 @@ public class InicioViewModel
     public string TituloTareas { get; set; } = "";
     public List<TareaResumen> TareasSinCompletar { get; set; } = new();
 
-    // Vista del equipo: solo para quien tiene acceso total a proyectos
-    public bool VeEquipo { get; set; }
+    // Las vistas de equipo dependen del nivel total de su propio módulo.
+    public bool VeEquipoTareas { get; set; }
+    public bool VeEquipoProyectos { get; set; }
     public int ProyectosEnPlaneacion { get; set; }
     public int ProyectosEnEjecucion { get; set; }
     public int TareasPendientesEquipo { get; set; }

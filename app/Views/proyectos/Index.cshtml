@@ -19,6 +19,13 @@
     Func<string, string> indicadorOrden = columna =>
         ordenActual != columna ? "↕" : direccionActual == "asc" ? "↑" : "↓";
 }
+<div class="flash delete-notification" data-project-delete-notification role="status" aria-live="polite" tabindex="-1" hidden>
+    <span data-project-delete-message></span>
+    <div class="delete-notification-actions">
+        <button type="button" class="btn small primary" data-project-delete-confirm hidden>Sí, eliminar</button>
+        <button type="button" class="btn small" data-project-delete-cancel hidden>Cancelar</button>
+    </div>
+</div>
 <div class="page-head">
     <p>@(Model.Total ? "Proyectos de WallRed." : "Proyectos en los que participa.")</p>
     @if (Model.Total) { <a class="btn primary" asp-action="Crear">Nuevo proyecto</a> }
@@ -80,6 +87,10 @@ else
             <tbody>
             @foreach (var proyecto in Model.Filas)
             {
+                var tieneTareas = proyecto.TareasTotal > 0;
+                var mensajeBloqueo = proyecto.TareasTotal == 1
+                    ? "No se puede eliminar el proyecto porque tiene 1 tarea asignada. Elimine primero la tarea."
+                    : $"No se puede eliminar el proyecto porque tiene {proyecto.TareasTotal} tareas asignadas. Elimínelas primero.";
                 <tr>
                     <td>@proyecto.Codigo</td>
                     <td>@proyecto.Nombre</td>
@@ -89,7 +100,16 @@ else
                     <td><span class="pill @Formato.ClaseEstado(proyecto.Estado)">@proyecto.Estado</span></td>
                     <td>@Formato.Fecha(proyecto.FechaInicio)</td>
                     <td>@Formato.Fecha(proyecto.FechaFin)</td>
-                    <td>@(proyecto.TareasTotal == 0 ? "Sin tareas" : $"{proyecto.TareasCompletadas} de {proyecto.TareasTotal} tareas")</td>
+                    <td>
+                        @if (Model.Total)
+                        {
+                            @(proyecto.TareasTotal == 0 ? "Sin tareas" : $"{proyecto.TareasCompletadas} de {proyecto.TareasTotal} tareas")
+                        }
+                        else
+                        {
+                            @(proyecto.TareasTotal == 0 ? "Sin tareas asignadas" : $"{proyecto.TareasCompletadas} de {proyecto.TareasTotal} tareas asignadas")
+                        }
+                    </td>
                     @if (Model.Total)
                     {
                         <td class="num">@Formato.Dinero(proyecto.Precio ?? 0m)</td>
@@ -102,18 +122,18 @@ else
                             @if (Model.Total)
                             {
                                 <a class="btn small" asp-action="Editar" asp-route-id="@proyecto.IdProyecto">Editar</a>
-                                @if (proyecto.TareasTotal == 0)
+                                @if (!tieneTareas)
                                 {
                                     <form asp-action="Eliminar" asp-route-id="@proyecto.IdProyecto" method="post"
-                                          onsubmit="return confirm('¿Está seguro de eliminar este proyecto?');">
-                                        <button type="submit" class="btn small">Eliminar</button>
+                                          data-confirm-project-delete>
+                                        <button type="submit" class="btn small primary project-delete-allowed">Eliminar</button>
                                     </form>
                                 }
                                 else
                                 {
-                                    <button type="button" class="btn small" disabled
-                                            title="Elimine primero las tareas del proyecto."
-                                            aria-label="No disponible: el proyecto tiene tareas">No disponible</button>
+                                    <button type="button" class="btn small primary project-delete-blocked"
+                                            data-project-delete-blocked data-message="@mensajeBloqueo"
+                                            title="Tiene tareas asignadas">Eliminar</button>
                                 }
                             }
                         </div>
@@ -125,3 +145,4 @@ else
     </div></div>
     <partial name="_Paginacion" model="Model.Paginacion" />
 }
+<script src="~/assets/js/proyectos-eliminar.js" asp-append-version="true" defer></script>

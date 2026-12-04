@@ -27,13 +27,7 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
     private IQueryable<Proyecto> ProyectosVisibles(IQueryable<Proyecto> consulta)
     {
         if (Total) return consulta;
-        var idUsuarioActual = IdActual;
-        return consulta.Where(proyecto => proyecto.IdResponsable == idUsuarioActual ||
-            contexto.ProyectoUsuarios.Any(asignacion => asignacion.IdProyecto == proyecto.IdProyecto &&
-                asignacion.IdUsuario == idUsuarioActual) ||
-            contexto.Tareas.Any(tarea => tarea.IdProyecto == proyecto.IdProyecto &&
-                contexto.TareaUsuarios.Any(asignacion => asignacion.IdTarea == tarea.IdTarea &&
-                    asignacion.IdUsuario == idUsuarioActual)));
+        return PermisoService.ProyectosVisibles(contexto, consulta, IdActual);
     }
 
     private IActionResult Fallo(int id, string mensaje)
@@ -554,8 +548,14 @@ public class TareasController(ControlexDbContext contexto, BitacoraService bitac
 
     private async Task CargarFiltros(int? idProyecto, int? idEstado, int? idUsuario)
     {
+        var proyectos = contexto.Proyectos.AsNoTracking().AsQueryable();
+        if (!Total)
+            proyectos = proyectos.Where(proyecto => contexto.Tareas.Any(tarea =>
+                tarea.IdProyecto == proyecto.IdProyecto &&
+                contexto.TareaUsuarios.Any(asignacion => asignacion.IdTarea == tarea.IdTarea &&
+                    asignacion.IdUsuario == IdActual)));
         ViewBag.Proyectos = new SelectList(
-            await contexto.Proyectos.AsNoTracking().OrderBy(proyecto => proyecto.Codigo)
+            await proyectos.OrderBy(proyecto => proyecto.Codigo)
                 .Select(proyecto => new { proyecto.IdProyecto, Texto = proyecto.Codigo + " · " + proyecto.Nombre }).ToListAsync(),
             "IdProyecto", "Texto", idProyecto);
         ViewBag.Estados = new SelectList(

@@ -12,6 +12,18 @@
         "ROLES_PERMISOS" => "Roles y permisos (RF-010)",
         _ => modulo
     };
+    static string NotaParcial(string modulo) => modulo switch
+    {
+        "PROYECTOS" => "Consulta proyectos donde es responsable, participante o tiene tareas; sin información financiera.",
+        "TAREAS" => "Ve y edita tareas asignadas; crea tareas en proyectos vinculados y las asigna a participantes del proyecto; registra sus horas y elimina tareas asignadas solo si no tienen horas registradas.",
+        "REP_RENTABILIDAD" => "Consulta importes de rentabilidad solo para proyectos vinculados.",
+        "REP_TAREAS" => "Consulta eficiencia y pendientes únicamente de tareas asignadas.",
+        "BITACORAS" => "Consulta solo sus propios ingresos y movimientos.",
+        "USUARIOS" => "Consulta el directorio básico; no puede crear, editar ni inhabilitar usuarios.",
+        "CLIENTES" => "Consulta clientes asociados a sus proyectos; no puede modificarlos.",
+        "ROLES_PERMISOS" => "Consulta el listado de roles; no puede crear ni modificar permisos.",
+        _ => ""
+    };
 }
 @{
     var nuevo = Model.IdRol == 0;
@@ -30,7 +42,7 @@
 
         <h2 class="section-title">Permisos por módulo</h2>
         <table class="grid perm-table">
-            <thead><tr><th>Módulo</th><th>Nivel de acceso</th></tr></thead>
+            <thead><tr><th>Módulo</th><th>Nivel de acceso</th><th>Qué incluye «Parcial»</th></tr></thead>
             <tbody>
             @for (var indice = 0; indice < Model.Permisos.Count; indice++)
             {
@@ -43,6 +55,7 @@
                             <option value="2">Total</option>
                         </select>
                     </td>
+                    <td><span class="hint">@NotaParcial(Model.Permisos[indice].Modulo)</span></td>
                 </tr>
             }
             </tbody>

@@ -4,39 +4,52 @@
     ViewData["Title"] = "Mantenimiento de usuarios";
     var puedeAdministrarAdmins = (bool)ViewBag.PuedeAdministrarAdmins;
     var idActual = int.TryParse(User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var usuarioActual) ? usuarioActual : 0;
+    var total = int.TryParse(User.FindFirst("perm:USUARIOS")?.Value, out var nivel) && nivel >= 2;
 }
 <div class="page-head">
-    <p>Usuarios con acceso al sistema.</p>
-    <a class="btn primary" asp-action="Crear">Nuevo usuario</a>
+    <p>@(total ? "Usuarios con acceso al sistema." : "Directorio básico de usuarios (solo lectura).")</p>
+    @if (total) { <a class="btn primary" asp-action="Crear">Nuevo usuario</a> }
 </div>
 <div class="card"><div class="table-wrap">
     <table class="grid">
-        <thead><tr><th>Cédula</th><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Correo</th><th>Costo/hora</th><th>Estado</th><th>Acciones</th></tr></thead>
+        <thead><tr>
+            @if (total) { <th>Cédula</th> }
+            <th>Nombre</th><th>Usuario</th><th>Rol</th>
+            @if (total) { <th>Correo</th><th>Costo/hora</th> }
+            <th>Estado</th>
+            @if (total) { <th>Acciones</th> }
+        </tr></thead>
         <tbody>
         @foreach (var usuario in Model.Filas)
         {
             <tr>
-                <td>@usuario.Cedula</td>
+                @if (total) { <td>@usuario.Cedula</td> }
                 <td>@usuario.Nombre @usuario.Apellido1 @usuario.Apellido2</td>
                 <td>@usuario.NombreUsuario</td>
                 <td>@usuario.Rol.NombreRol</td>
-                <td>@usuario.Correo</td>
-                <td>₡@usuario.CostoHora.ToString("N2")</td>
+                @if (total)
+                {
+                    <td>@usuario.Correo</td>
+                    <td>₡@usuario.CostoHora.ToString("N2")</td>
+                }
                 <td><span class="pill @(usuario.Estado ? "ok" : "off")">@(usuario.Estado ? "Activo" : "Inactivo")</span></td>
-                <td class="acciones">
-                    <a class="btn small" asp-action="Editar" asp-route-id="@usuario.IdUsuario">Editar</a>
-                    @if (!usuario.Rol.EsAdministrador || !usuario.Estado ||
-                         (puedeAdministrarAdmins && usuario.IdUsuario != idActual))
-                    {
-                        <form asp-action="CambiarEstado" asp-route-id="@usuario.IdUsuario" method="post">
-                            <button type="submit" class="btn small">@(usuario.Estado ? "Inhabilitar" : "Habilitar")</button>
-                        </form>
-                    }
-                    else
-                    {
-                        <span class="muted" title="Solo otro administrador habilitado puede cambiar el estado de esta cuenta.">Protegido</span>
-                    }
-                </td>
+                @if (total)
+                {
+                    <td class="acciones">
+                        <a class="btn small" asp-action="Editar" asp-route-id="@usuario.IdUsuario">Editar</a>
+                        @if (!usuario.Rol.EsAdministrador || !usuario.Estado ||
+                             (puedeAdministrarAdmins && usuario.IdUsuario != idActual))
+                        {
+                            <form asp-action="CambiarEstado" asp-route-id="@usuario.IdUsuario" method="post">
+                                <button type="submit" class="btn small">@(usuario.Estado ? "Inhabilitar" : "Habilitar")</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <span class="muted" title="Solo otro administrador habilitado puede cambiar el estado de esta cuenta.">Protegido</span>
+                        }
+                    </td>
+                }
             </tr>
         }
         </tbody>

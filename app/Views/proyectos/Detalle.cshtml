@@ -2,7 +2,7 @@
 @functions { bool Ve(string modulo) => int.TryParse(User.FindFirst("perm:" + modulo)?.Value, out var nivelPermiso) && nivelPermiso > 0; }
 @{
     ViewData["Title"] = $"{Model.Codigo} · {Model.Nombre}";
-    var puedeCrearTarea = int.TryParse(User.FindFirst("perm:TAREAS")?.Value, out var nivelTareas) && nivelTareas >= 2;
+    var puedeCrearTarea = int.TryParse(User.FindFirst("perm:TAREAS")?.Value, out var nivelTareas) && nivelTareas >= 1;
 }
 <div class="page-head no-print">
     <a asp-action="Index" class="btn">Volver a proyectos</a>
@@ -30,7 +30,16 @@
         <dt>Estado</dt><dd><span class="pill @Formato.ClaseEstado(Model.Estado)">@Model.Estado</span></dd>
         <dt>Inicio</dt><dd>@Formato.Fecha(Model.FechaInicio)</dd>
         <dt>Finalización prevista</dt><dd>@Formato.Fecha(Model.FechaFin)</dd>
-        <dt>Avance</dt><dd>@(Model.TotalTareas == 0 ? "Sin tareas" : $"{Model.TareasCompletadas} de {Model.TotalTareas} tareas completadas")</dd>
+        <dt>Avance</dt><dd>
+            @if (Model.PuedeEditar)
+            {
+                @(Model.TotalTareas == 0 ? "Sin tareas" : $"{Model.TareasCompletadas} de {Model.TotalTareas} tareas completadas")
+            }
+            else
+            {
+                @(Model.TotalTareas == 0 ? "Sin tareas asignadas" : $"{Model.TareasCompletadas} de {Model.TotalTareas} tareas asignadas completadas")
+            }
+        </dd>
     </dl>
 </div>
 

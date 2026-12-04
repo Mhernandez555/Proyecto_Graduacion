@@ -35,8 +35,9 @@ constructorAplicacion.Host.UseWindowsService();
 
 // La configuración vive en config/. Aquí se leen la cadena de conexión, el correo, Kestrel (HTTPS) y demás ajustes.
 constructorAplicacion.Configuration
-    .AddJsonFile("config/appsettings.json", optional: false, reloadOnChange: true)
-    .AddJsonFile($"config/appsettings.{constructorAplicacion.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true);
+    .AddJsonFile("config/appsettings.json", optional: true, reloadOnChange: true)
+    .AddJsonFile($"config/appsettings.{constructorAplicacion.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
+    .AddEnvironmentVariables();
 
 var cadena = constructorAplicacion.Configuration.GetConnectionString("DefaultConnection");
 if (string.IsNullOrWhiteSpace(cadena))
@@ -67,6 +68,7 @@ constructorAplicacion.Services.AddScoped<BitacoraService>();
 constructorAplicacion.Services.AddScoped<ReporteService>();
 constructorAplicacion.Services.AddScoped<CorreoService>();
 constructorAplicacion.Services.AddScoped<RecuperacionService>();
+constructorAplicacion.Services.AddSingleton<IntentosLoginService>();
 // Hora de salida de las sesiones cerradas por inactividad
 constructorAplicacion.Services.AddSingleton<ActividadSesionService>();
 constructorAplicacion.Services.AddHostedService<CierreSesionesService>();
